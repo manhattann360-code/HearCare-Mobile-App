@@ -182,3 +182,58 @@ export interface AppNotification {
   readAt: string | null;
   createdAt: string;
 }
+
+export interface ScreeningQuestion {
+  id: string;
+  text: string;
+  category: string;
+}
+
+export interface ScreeningOption {
+  label: string;
+  value: 'no' | 'sometimes' | 'yes';
+  score: number;
+}
+
+export interface ScreeningQuestionsData {
+  disclaimer: string;
+  questions: ScreeningQuestion[];
+  redFlags: { id: string; text: string }[];
+  options: ScreeningOption[];
+}
+
+export interface ScreeningEvaluationResult {
+  id: string;
+  totalScore: number;
+  maxScore: number;
+  result: 'pass' | 'refer';
+  severity: 'low_risk' | 'mild_moderate' | 'significant';
+  hasRedFlags: boolean;
+  disclaimer: string;
+  recommendations: string[];
+  completedAt: string;
+  canBookDirectly: boolean;
+}
+
+export interface PassportData {
+  passportNumber: string;
+  holderName: string;
+  phone: string;
+  totalScreenings: number;
+  latestScreening: {
+    id: string;
+    result: 'pass' | 'refer';
+    totalScore: number;
+    completedAt: string;
+    recommendations: string[];
+  } | null;
+  screeningHistory: {
+    id: string;
+    result: 'pass' | 'refer';
+    totalScore: number;
+    severity: string;
+    completedAt: string;
+  }[];
+  appointments: Appointment[];
+  medicalNotice: string;
+}

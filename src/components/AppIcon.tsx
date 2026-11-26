@@ -59,6 +59,14 @@ const MAP: Record<string, { lib: 'mc' | 'mi'; name: string }> = {
   delete: { lib: 'mi', name: 'delete-outline' },
   person: { lib: 'mi', name: 'person-outline' },
   school: { lib: 'mi', name: 'school' },
+  assignment: { lib: 'mi', name: 'assignment' },
+  badge: { lib: 'mi', name: 'badge' },
+  support_agent: { lib: 'mi', name: 'support-agent' },
+  cyclone: { lib: 'mc', name: 'rotate-3d-variant' },
+  headset: { lib: 'mc', name: 'headset' },
+  factory: { lib: 'mc', name: 'factory' },
+  phone_in_talk: { lib: 'mi', name: 'phone-in-talk' },
+  medical_information: { lib: 'mi', name: 'medical-information' },
 };
 
 export function AppIcon({

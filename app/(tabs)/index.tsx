@@ -5,9 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
-import type { AppNotification, Appointment, ArticleSummary } from '@/api/types';
+import type { AppConfig, AppNotification, Appointment, ArticleSummary } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
-import { eatDateStr, formatEatTime, formatShortChipDate, openDirections } from '@/utils/time';
+import { eatDateStr, formatEatTime, formatShortChipDate, openDirections, openWhatsApp } from '@/utils/time';
 import { HearCareLogo } from '@/components/HearCareLogo';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
@@ -36,6 +36,11 @@ export default function HomeDashboardScreen() {
     enabled: !!accessToken,
   });
 
+  const cfg = useQuery({
+    queryKey: ['config'],
+    queryFn: () => api.get<AppConfig>('/config'),
+  });
+
   const tip = useQuery({
     queryKey: ['tip-today', lang],
     queryFn: () => api.get<{ text: string; articleSlug: string | null }>('/tips/today'),
@@ -50,24 +55,79 @@ export default function HomeDashboardScreen() {
   const unreadCount = notifs.data?.meta?.unread ?? 0;
   const firstName = user?.name?.trim().split(' ')[0];
 
-  const menuActions = [
+  const handleTalkToHearCare = () => {
+    const phone = cfg.data?.supportWhatsapp || '+255712345678';
+    const message =
+      lang === 'sw'
+        ? 'Habari HearCare 👋🏽 Nahitaji ushauri kuhusu afya ya masikio na kusikia.'
+        : 'Hello HearCare 👋🏽 I would like some advice about my hearing health.';
+    openWhatsApp(phone, message);
+  };
+
+  // 7 Main Quick Access Items requested by user
+  const mainButtons = [
     {
-      icon: 'person_search',
-      title: t('home.findTitle'),
-      desc: t('home.findDesc'),
-      onPress: () => router.push('/find/location'),
+      id: 'screen',
+      icon: 'hearing',
+      title: t('home.screenMyHearing'),
+      desc: t('home.screenDesc'),
+      color: COLORS.primary,
+      bg: COLORS.primaryContainer,
+      onPress: () => router.push('/screening'),
     },
     {
+      id: 'book',
       icon: 'calendar_month',
-      title: t('home.bookTitle'),
+      title: t('home.bookAudiologist'),
       desc: t('home.bookDesc'),
+      color: '#0284C7',
+      bg: '#E0F2FE',
       onPress: () => router.push('/(tabs)/doctors'),
     },
     {
-      icon: 'menu_book',
-      title: t('home.learnTitle'),
-      desc: t('home.learnDesc'),
-      onPress: () => router.push('/(tabs)/learn'),
+      id: 'passport',
+      icon: 'badge',
+      title: t('home.myHearingPassport'),
+      desc: t('home.passportDesc'),
+      color: '#0D9488',
+      bg: '#CCFBF1',
+      onPress: () => router.push('/passport'),
+    },
+    {
+      id: 'aid',
+      icon: 'hearing_aid',
+      title: t('home.myHearingAid'),
+      desc: 'Care, models & tuning',
+      color: '#7C3AED',
+      bg: '#EDE9FE',
+      onPress: () => router.push('/learn/topic/hearing-aids'),
+    },
+    {
+      id: 'tinnitus',
+      icon: 'graphic_eq',
+      title: t('home.tinnitus'),
+      desc: 'Ringing & buzzing support',
+      color: '#EA580C',
+      bg: '#FFEDD5',
+      onPress: () => router.push('/learn/topic/tinnitus'),
+    },
+    {
+      id: 'dizziness',
+      icon: 'cyclone',
+      title: t('home.dizzinessBalance'),
+      desc: 'Vestibular & balance care',
+      color: '#2563EB',
+      bg: '#DBEAFE',
+      onPress: () => router.push('/learn/topic/dizziness-and-balance'),
+    },
+    {
+      id: 'talk',
+      icon: 'support_agent',
+      title: t('home.talkToHearCare'),
+      desc: 'WhatsApp & consultation',
+      color: '#16A34A',
+      bg: '#DCFCE7',
+      onPress: handleTalkToHearCare,
     },
   ];
 
@@ -109,7 +169,7 @@ export default function HomeDashboardScreen() {
           </View>
         </View>
 
-        {/* Greeting */}
+        {/* Greeting Banner */}
         <View style={{ gap: 4 }}>
           <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground }]}>
             {firstName ? t('home.greeting', { name: firstName }) : t('home.greetingGuest')}
@@ -119,8 +179,33 @@ export default function HomeDashboardScreen() {
           </Text>
         </View>
 
-        {/* Next Appointment Card (Soft Blue) */}
-        {nextAppt ? (
+        {/* Hero Screening CTA Card */}
+        <Pressable
+          onPress={() => router.push('/screening')}
+          style={({ pressed }) => [
+            styles.heroScreeningCard,
+            CARD_SHADOW,
+            pressed && { transform: [{ scale: 0.99 }] },
+          ]}
+        >
+          <View style={{ flex: 1, gap: 6 }}>
+            <View style={styles.heroPill}>
+              <Text style={styles.heroPillText}>2-MIN CHECK</Text>
+            </View>
+            <Text style={[TYPOGRAPHY.titleMd, { color: '#FFFFFF', fontSize: 18 }]}>
+              {t('home.screenMyHearing')}
+            </Text>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: '#BAE6FD' }]}>
+              {t('home.screenDesc')}
+            </Text>
+          </View>
+          <View style={styles.heroIconBox}>
+            <AppIcon name="hearing" size={32} color={COLORS.primary} />
+          </View>
+        </Pressable>
+
+        {/* Next Appointment Card (if active) */}
+        {nextAppt && (
           <Card soft style={{ gap: 14 }}>
             <View style={{ gap: 4 }}>
               <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
@@ -156,46 +241,63 @@ export default function HomeDashboardScreen() {
               </Pressable>
             </View>
           </Card>
-        ) : (
-          <Card soft style={{ gap: 6 }}>
-            <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
-              {t('home.nextAppointment')}
-            </Text>
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface }]}>
-              {t('home.noUpcoming')}
-            </Text>
-          </Card>
         )}
 
-        {/* 3 Big MVP Service Cards */}
+        {/* Main 7 Buttons List */}
         <View style={{ gap: 12 }}>
-          <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
-            {t('home.subtitle')}
+          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onBackground }]}>
+            {lang === 'sw' ? 'Huduma za Haraka' : 'Quick Access'}
           </Text>
-          {menuActions.map((m) => (
-            <Pressable
-              key={m.title}
-              onPress={m.onPress}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.actionCard,
-                CARD_SHADOW,
-                pressed && { borderColor: COLORS.primary, transform: [{ scale: 0.99 }] },
-              ]}
-            >
-              <View style={styles.actionIconBox}>
-                <AppIcon name={m.icon} size={28} color={COLORS.primary} />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{m.title}</Text>
-                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>{m.desc}</Text>
-              </View>
-              <AppIcon name="chevron_right" size={24} color={COLORS.onSurfaceVariant} />
-            </Pressable>
-          ))}
+
+          <View style={{ gap: 10 }}>
+            {mainButtons.map((btn) => (
+              <Pressable
+                key={btn.id}
+                onPress={btn.onPress}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.menuCard,
+                  CARD_SHADOW,
+                  pressed && { borderColor: COLORS.primary, transform: [{ scale: 0.99 }] },
+                ]}
+              >
+                <View style={[styles.menuIconBox, { backgroundColor: btn.bg }]}>
+                  <AppIcon name={btn.icon} size={24} color={btn.color} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{btn.title}</Text>
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, fontSize: 13 }]}>{btn.desc}</Text>
+                </View>
+                <AppIcon name="chevron_right" size={20} color={COLORS.onSurfaceVariant} />
+              </Pressable>
+            ))}
+          </View>
         </View>
 
-        {/* Daily Ear-Care Tip (dismissible) */}
+        {/* Find Clinic Near Me 📍 Interactive Banner */}
+        <Pressable
+          onPress={() => router.push('/find/location')}
+          style={({ pressed }) => [
+            styles.clinicBanner,
+            CARD_SHADOW,
+            pressed && { borderColor: COLORS.primary, transform: [{ scale: 0.99 }] },
+          ]}
+        >
+          <View style={styles.clinicIconBox}>
+            <AppIcon name="location_on" size={26} color="#DC2626" />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+              {t('home.findClinicNearMe')}
+            </Text>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, fontSize: 13 }]}>
+              {t('home.clinicNearMeDesc')}
+            </Text>
+          </View>
+          <AppIcon name="chevron_right" size={22} color={COLORS.onSurfaceVariant} />
+        </Pressable>
+
+        {/* Daily Ear-Care Tip */}
         {tip.data && tipDismissedDay !== todayKey && (
           <Card style={{ gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -273,7 +375,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.page,
     paddingTop: 12,
     paddingBottom: 32,
-    gap: SPACING.section,
+    gap: SPACING.lg,
   },
   topBar: {
     flexDirection: 'row',
@@ -329,22 +431,70 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionCard: {
-    minHeight: 96,
+  heroScreeningCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0F2F4A',
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+  },
+  heroPill: {
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+    alignSelf: 'flex-start',
+  },
+  heroPillText: {
+    ...TYPOGRAPHY.labelSm,
+    color: '#BAE6FD',
+    fontSize: 10,
+    letterSpacing: 0.6,
+  },
+  heroIconBox: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.default,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.outline,
-    padding: SPACING.lg,
+    paddingVertical: 12,
+    paddingHorizontal: SPACING.md,
+    minHeight: 68,
   },
-  actionIconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: RADIUS.default,
-    backgroundColor: COLORS.primaryContainer,
+  menuIconBox: {
+    width: 46,
+    height: 46,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clinicBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: '#FEF2F2',
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderColor: '#FECACA',
+    padding: SPACING.md,
+    minHeight: 72,
+  },
+  clinicIconBox: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#FEE2E2',
     alignItems: 'center',
     justifyContent: 'center',
   },
