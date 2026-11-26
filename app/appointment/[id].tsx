@@ -1,0 +1,346 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { api, ApiError } from '@/api/client';
+import type { Appointment, AudiologistDetail } from '@/api/types';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useBookingStore } from '@/store/useBookingStore';
+import { formatEatTime, formatLongDate, openDirections, openPhone } from '@/utils/time';
+import { cancelAppointmentReminders } from '@/utils/reminders';
+import { TopBar } from '@/components/TopBar';
+import { Avatar, ErrorState, SkeletonList } from '@/components/StateViews';
+import { AppIcon } from '@/components/AppIcon';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { BottomSheet } from '@/components/BottomSheet';
+import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+
+export default function AppointmentDetailsScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const lang = useAuthStore((s) => s.language);
+  const startBooking = useBookingStore((s) => s.startBooking);
+
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [reasonIdx, setReasonIdx] = useState(0);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+
+  const detail = useQuery({
+    queryKey: ['appointment', id, lang],
+    queryFn: () => api.get<Appointment>(`/appointments/${id}`),
+    enabled: !!id,
+  });
+
+  const a = detail.data;
+  const reasons = t('bookings.cancelReasons', { returnObjects: true }) as string[];
+
+  const onReschedule = async () => {
+    if (!a) return;
+    try {
+      const aud = await api.get<AudiologistDetail>(`/audiologists/${a.audiologist.id}`);
+      startBooking(aud, {
+        serviceId: a.service.id,
+        serviceName: a.service.name,
+        rescheduleAppointmentId: a.id,
+      });
+      router.push(`/book/${a.audiologist.id}/datetime`);
+    } catch {
+      router.push(`/audiologist/${a.audiologist.id}`);
+    }
+  };
+
+  const onConfirmCancel = async () => {
+    if (!a) return;
+    setCancelError('');
+    setCancelling(true);
+    try {
+      await api.post(`/appointments/${a.id}/cancel`, { reason: reasons[reasonIdx] });
+      await cancelAppointmentReminders(a.id);
+      setCancelOpen(false);
+      void qc.invalidateQueries({ queryKey: ['appointments'] });
+      void detail.refetch();
+    } catch (e) {
+      setCancelError(e instanceof ApiError ? e.message : t('common.errorBody'));
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const whoLabel =
+    !a || a.bookedFor.type === 'self'
+      ? t('booking.me')
+      : `${a.bookedFor.type === 'child' ? t('booking.myChild') : t('booking.someoneElse')}${
+          a.bookedFor.name ? ` (${a.bookedFor.name})` : ''
+        }`;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+      <TopBar title={t('bookings.detailsTitle')} />
+
+      {detail.isLoading ? (
+        <View style={{ padding: SPACING.page }}>
+          <SkeletonList count={3} />
+        </View>
+      ) : detail.isError || !a ? (
+        <View style={{ padding: SPACING.page }}>
+          <ErrorState onRetry={() => void detail.refetch()} />
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+          {/* Status Banner */}
+          <Card
+            style={{
+              backgroundColor: a.status === 'confirmed' ? COLORS.successContainer : COLORS.surfaceVariant,
+              borderColor: a.status === 'confirmed' ? COLORS.successContainerStrong : COLORS.outline,
+              gap: 4,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <AppIcon
+                name={a.status === 'confirmed' ? 'check_circle' : 'info'}
+                size={20}
+                color={a.status === 'confirmed' ? COLORS.success : COLORS.onSurfaceVariant}
+              />
+              <Text
+                style={[
+                  TYPOGRAPHY.labelMd,
+                  { color: a.status === 'confirmed' ? COLORS.onSuccessContainer : COLORS.onSurfaceVariant },
+                ]}
+              >
+                {a.status === 'confirmed'
+                  ? t('bookings.statusConfirmed')
+                  : a.status === 'completed'
+                    ? t('bookings.statusCompleted')
+                    : a.status === 'no_show'
+                      ? t('bookings.statusNoShow')
+                      : t('bookings.statusCancelled')}
+              </Text>
+            </View>
+            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+              {formatLongDate(a.startAt, lang)} · {formatEatTime(a.startAt)}
+            </Text>
+          </Card>
+
+          {/* Audiologist Card */}
+          <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <Pressable
+              onPress={() => router.push(`/audiologist/${a.audiologist.id}`)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}
+            >
+              <Avatar uri={a.audiologist.photoUrl} initials={a.audiologist.initials} size={56} />
+              <View style={{ flex: 1 }}>
+                <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+                  {a.audiologist.name}
+                </Text>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                  {a.clinic.name}
+                </Text>
+              </View>
+            </Pressable>
+            {!!(a.clinic.phone || a.audiologist.phone) && (
+              <Pressable
+                onPress={() => openPhone(a.clinic.phone || a.audiologist.phone)}
+                accessibilityRole="button"
+                accessibilityLabel={t('find.callClinic')}
+                style={styles.callIconBtn}
+              >
+                <AppIcon name="call" size={22} color={COLORS.onPrimaryContainer} />
+              </Pressable>
+            )}
+          </Card>
+
+          {/* Details Card */}
+          <Card style={{ gap: 0, paddingVertical: 8 }}>
+            <View style={styles.row}>
+              <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                {t('booking.service')}
+              </Text>
+              <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>{a.service.name}</Text>
+            </View>
+            <View style={[styles.row, styles.divTop]}>
+              <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                {t('booking.bookedFor')}
+              </Text>
+              <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>{whoLabel}</Text>
+            </View>
+            <View style={[styles.row, styles.divTop]}>
+              <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                {t('find.clinic')}
+              </Text>
+              <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>
+                {[a.clinic.addressLine, a.clinic.district, a.clinic.region].filter(Boolean).join(', ') || a.clinic.name}
+              </Text>
+            </View>
+            {!!a.note && (
+              <View style={[styles.row, styles.divTop]}>
+                <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                  {t('bookings.notes')}
+                </Text>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface }]}>{a.note}</Text>
+              </View>
+            )}
+          </Card>
+
+          {a.remindersEnabled && a.status === 'confirmed' && (
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <AppIcon name="notifications_active" size={22} color={COLORS.primary} />
+              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, flex: 1 }]}>
+                {t('bookings.remindersOn')}
+              </Text>
+            </Card>
+          )}
+
+          {/* What to bring */}
+          {a.status === 'confirmed' && (
+            <Card style={{ gap: 10 }}>
+              <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+                {t('bookings.whatToBring')}
+              </Text>
+              {[t('bookings.bringReports'), t('bookings.bringNhif'), t('bookings.bringMeds')].map(
+                (item) => (
+                  <View key={item} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <AppIcon name="check_box" size={20} color={COLORS.primary} />
+                    <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface }]}>{item}</Text>
+                  </View>
+                ),
+              )}
+            </Card>
+          )}
+
+          {/* Actions */}
+          <View style={{ gap: 10 }}>
+            <Button
+              label={t('home.getDirections')}
+              icon="directions"
+              onPress={() =>
+                openDirections({
+                  lat: a.clinic.lat,
+                  lng: a.clinic.lng,
+                  query: `${a.clinic.name} ${a.clinic.addressLine}`,
+                })
+              }
+            />
+            {a.status === 'confirmed' && a.canCancel && (
+              <Button label={t('bookings.reschedule')} variant="secondary" onPress={onReschedule} />
+            )}
+            {!!(a.clinic.phone || a.audiologist.phone) && (
+              <Button
+                label={t('find.callClinic')}
+                variant="outline"
+                icon="call"
+                onPress={() => openPhone(a.clinic.phone || a.audiologist.phone)}
+              />
+            )}
+            {a.status === 'confirmed' && a.canCancel && (
+              <Pressable onPress={() => setCancelOpen(true)} style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}>
+                <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.error }]}>
+                  {t('bookings.cancelAppointment')}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        </ScrollView>
+      )}
+
+      {/* Cancel Bottom Sheet */}
+      <BottomSheet
+        visible={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        title={t('bookings.cancelTitle')}
+      >
+        <View style={{ gap: 8 }}>
+          {reasons.map((r, i) => {
+            const active = reasonIdx === i;
+            return (
+              <Pressable
+                key={r}
+                onPress={() => setReasonIdx(i)}
+                style={[styles.reasonRow, active && styles.reasonRowActive]}
+              >
+                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, flex: 1 }]}>{r}</Text>
+                <View style={[styles.radio, active && styles.radioOn]}>
+                  {active && <AppIcon name="check" size={14} color={COLORS.onPrimary} />}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+          {t('booking.cancelPolicy')}
+        </Text>
+        {!!cancelError && (
+          <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.error }]}>{cancelError}</Text>
+        )}
+        <Button
+          label={t('bookings.confirmCancel')}
+          variant="dangerOutline"
+          loading={cancelling}
+          onPress={onConfirmCancel}
+        />
+        <Button
+          label={t('bookings.keepAppointment')}
+          variant="secondary"
+          onPress={() => setCancelOpen(false)}
+        />
+      </BottomSheet>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: {
+    padding: SPACING.page,
+    gap: 16,
+    paddingBottom: 36,
+  },
+  callIconBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: COLORS.primaryContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  row: {
+    paddingVertical: 12,
+    gap: 2,
+  },
+  divTop: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.outlineVariant,
+  },
+  reasonRow: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.default,
+    borderWidth: 1,
+    borderColor: COLORS.outline,
+    backgroundColor: COLORS.surface,
+  },
+  reasonRowActive: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primaryContainer,
+  },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: COLORS.outline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOn: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primary,
+  },
+});

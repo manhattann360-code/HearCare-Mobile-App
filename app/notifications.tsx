@@ -1,0 +1,164 @@
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { api } from '@/api/client';
+import type { AppNotification } from '@/api/types';
+import { useAuthStore } from '@/store/useAuthStore';
+import { eatDateStr, formatEatTime } from '@/utils/time';
+import { TopBar } from '@/components/TopBar';
+import { AppIcon } from '@/components/AppIcon';
+import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
+import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+
+export default function NotificationsScreen() {
+  const router = useRouter();
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const accessToken = useAuthStore((s) => s.accessToken);
+
+  const q = useQuery({
+    queryKey: ['notifications', accessToken],
+    queryFn: () => api.list<AppNotification>('/me/notifications'),
+    enabled: !!accessToken,
+  });
+
+  const markAll = async () => {
+    await api.post('/me/notifications/read-all');
+    void qc.invalidateQueries({ queryKey: ['notifications'] });
+  };
+
+  const openItem = async (n: AppNotification) => {
+    if (!n.readAt) {
+      await api.post(`/me/notifications/${n.id}/read`).catch(() => {});
+      void qc.invalidateQueries({ queryKey: ['notifications'] });
+    }
+    if (n.data?.appointmentId) {
+      router.push(`/appointment/${n.data.appointmentId}`);
+    }
+  };
+
+  const items = q.data?.data ?? [];
+  const todayStr = eatDateStr(new Date());
+  const todayItems = items.filter((n) => eatDateStr(n.createdAt) === todayStr);
+  const earlierItems = items.filter((n) => eatDateStr(n.createdAt) !== todayStr);
+
+  const renderGroup = (title: string, list: AppNotification[]) => {
+    if (!list.length) return null;
+    return (
+      <View style={{ gap: 10 }}>
+        <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurfaceVariant }]}>{title}</Text>
+        {list.map((n) => {
+          const unread = !n.readAt;
+          const icon =
+            n.type === 'reminder'
+              ? 'notifications_active'
+              : n.type === 'booking_cancelled'
+                ? 'warning'
+                : 'check_circle';
+          return (
+            <Pressable
+              key={n.id}
+              onPress={() => void openItem(n)}
+              style={[styles.card, unread && styles.cardUnread]}
+            >
+              <View style={styles.iconCircle}>
+                <AppIcon name={icon} size={22} color={COLORS.primary} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{n.title}</Text>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>{n.body}</Text>
+                <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                  {formatEatTime(n.createdAt)}
+                </Text>
+              </View>
+              {unread && <View style={styles.dot} />}
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+      <TopBar
+        title={t('notifications.title')}
+        right={
+          accessToken && items.some((n) => !n.readAt) ? (
+            <Pressable onPress={() => void markAll()}>
+              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>
+                {t('notifications.markAllRead')}
+              </Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
+
+      <ScrollView contentContainerStyle={styles.body}>
+        {!accessToken ? (
+          <EmptyState
+            icon="notifications"
+            title={t('bookings.guestTitle')}
+            body={t('notifications.emptyBody')}
+            actionLabel={t('auth.signInPhone')}
+            onAction={() => router.push('/(auth)/phone')}
+          />
+        ) : q.isLoading ? (
+          <SkeletonList count={3} />
+        ) : q.isError ? (
+          <ErrorState onRetry={() => void q.refetch()} />
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon="notifications"
+            title={t('notifications.emptyTitle')}
+            body={t('notifications.emptyBody')}
+          />
+        ) : (
+          <View style={{ gap: 20 }}>
+            {renderGroup(t('notifications.today'), todayItems)}
+            {renderGroup(t('notifications.earlier'), earlierItems)}
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: {
+    padding: SPACING.page,
+    gap: 16,
+  },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.outline,
+    borderRadius: RADIUS.default,
+    padding: SPACING.lg,
+  },
+  cardUnread: {
+    backgroundColor: COLORS.primaryContainer,
+    borderColor: COLORS.primary,
+  },
+  iconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: COLORS.primary,
+    marginTop: 6,
+  },
+});

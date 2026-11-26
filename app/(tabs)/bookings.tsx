@@ -1,0 +1,230 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { api } from '@/api/client';
+import type { Appointment } from '@/api/types';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useBookingStore } from '@/store/useBookingStore';
+import { formatCardDateParts, isTomorrowEat } from '@/utils/time';
+import { Button } from '@/components/Button';
+import { Card, Pill } from '@/components/Card';
+import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
+import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+
+export default function MyBookingsScreen() {
+  const router = useRouter();
+  const { t } = useTranslation();
+  const lang = useAuthStore((s) => s.language);
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const startBooking = useBookingStore((s) => s.startBooking);
+  const [scope, setScope] = useState<'upcoming' | 'past'>('upcoming');
+
+  const query = useQuery({
+    queryKey: ['appointments', scope, accessToken],
+    queryFn: () => api.get<Appointment[]>('/appointments', { scope }),
+    enabled: !!accessToken,
+  });
+
+  const items = query.data ?? [];
+
+  const statusMeta = (status: Appointment['status']) => {
+    switch (status) {
+      case 'confirmed':
+        return { label: t('bookings.statusConfirmed'), tone: 'green' as const, icon: 'check_circle' };
+      case 'completed':
+        return { label: t('bookings.statusCompleted'), tone: 'blue' as const, icon: 'check_circle' };
+      case 'no_show':
+        return { label: t('bookings.statusNoShow'), tone: 'amber' as const, icon: 'schedule' };
+      default:
+        return { label: t('bookings.statusCancelled'), tone: 'neutral' as const, icon: 'close' };
+    }
+  };
+
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: COLORS.background }}>
+      <View style={styles.header}>
+        <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground }]}>
+          {t('bookings.title')}
+        </Text>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {!accessToken ? (
+          <EmptyState
+            icon="calendar_month"
+            title={t('bookings.guestTitle')}
+            body={t('bookings.guestBody')}
+            actionLabel={t('auth.signInPhone')}
+            onAction={() => router.push({ pathname: '/(auth)/phone', params: { redirectTo: '/(tabs)/bookings' } })}
+          />
+        ) : (
+          <>
+            {/* Segmented Tabs */}
+            <View style={styles.tabs} accessibilityRole="tablist">
+              {(['upcoming', 'past'] as const).map((tab) => {
+                const active = scope === tab;
+                return (
+                  <Pressable
+                    key={tab}
+                    onPress={() => setScope(tab)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.tab, active && styles.tabActive]}
+                  >
+                    <Text
+                      style={[
+                        TYPOGRAPHY.labelLg,
+                        { color: active ? COLORS.onPrimary : COLORS.onSurfaceVariant },
+                      ]}
+                    >
+                      {t(`bookings.${tab}`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {query.isLoading ? (
+              <SkeletonList count={2} />
+            ) : query.isError ? (
+              <ErrorState onRetry={() => void query.refetch()} />
+            ) : items.length === 0 ? (
+              <EmptyState
+                icon="calendar_month"
+                title={scope === 'upcoming' ? t('bookings.emptyUpcoming') : t('bookings.emptyPast')}
+                body={scope === 'upcoming' ? t('bookings.emptyUpcomingBody') : undefined}
+                actionLabel={scope === 'upcoming' ? t('home.findTitle') : undefined}
+                onAction={() => router.push('/find/location')}
+              />
+            ) : (
+              <View style={{ gap: 12 }}>
+                {items.map((a) => {
+                  const parts = formatCardDateParts(a.startAt, lang);
+                  const st = statusMeta(a.status);
+                  const tomorrow = scope === 'upcoming' && isTomorrowEat(a.startAt);
+                  return (
+                    <Card key={a.id} style={{ gap: 12 }}>
+                      <View style={{ flexDirection: 'row', gap: 12 }}>
+                        <View style={styles.dateBlock}>
+                          <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
+                            {parts.weekday}
+                          </Text>
+                          <Text style={[TYPOGRAPHY.headlineMd, { color: COLORS.primary }]}>
+                            {parts.day}
+                          </Text>
+                          <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
+                            {parts.month}
+                          </Text>
+                        </View>
+
+                        <View style={{ flex: 1, gap: 4 }}>
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                            {tomorrow && (
+                              <Pill label={t('find.tomorrow')} tone="amber" icon="schedule" />
+                            )}
+                            <Pill label={st.label} tone={st.tone} icon={st.icon} />
+                          </View>
+                          <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurface }]}>
+                            {parts.time} (EAT)
+                          </Text>
+                          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+                            {a.audiologist.name}
+                          </Text>
+                          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                            {a.clinic.name}
+                            {a.clinic.region ? ` · ${a.clinic.region}` : ''}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.cardFoot}>
+                        <Pill label={a.service.name} tone="neutral" />
+                        {scope === 'upcoming' ? (
+                          <Button
+                            label={t('bookings.details')}
+                            variant="secondary"
+                            onPress={() => router.push(`/appointment/${a.id}`)}
+                            style={{ minHeight: 46, paddingHorizontal: 16 }}
+                          />
+                        ) : (
+                          <Button
+                            label={t('bookings.bookAgain')}
+                            variant="secondary"
+                            onPress={() => router.push(`/audiologist/${a.audiologist.id}`)}
+                            style={{ minHeight: 46, paddingHorizontal: 16 }}
+                          />
+                        )}
+                      </View>
+                    </Card>
+                  );
+                })}
+
+                {scope === 'upcoming' && (
+                  <Button
+                    label={t('bookings.bookAnother')}
+                    onPress={() => router.push('/(tabs)/doctors')}
+                    style={{ marginTop: 6 }}
+                  />
+                )}
+              </View>
+            )}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: SPACING.page,
+    paddingTop: 12,
+    paddingBottom: 10,
+  },
+  body: {
+    paddingHorizontal: SPACING.page,
+    paddingBottom: 32,
+    gap: 16,
+  },
+  tabs: {
+    flexDirection: 'row',
+    gap: 8,
+    padding: 4,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.outline,
+    borderRadius: RADIUS.default,
+  },
+  tab: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabActive: {
+    backgroundColor: COLORS.primary,
+  },
+  dateBlock: {
+    width: 64,
+    paddingVertical: 10,
+    borderRadius: RADIUS.default,
+    backgroundColor: COLORS.primaryContainer,
+    borderWidth: 1,
+    borderColor: COLORS.outline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.outlineVariant,
+    paddingTop: 12,
+  },
+});

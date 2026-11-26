@@ -1,0 +1,378 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { api } from '@/api/client';
+import type { AppConfig, AudiologistSummary } from '@/api/types';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useBookingStore, type FindFilters } from '@/store/useBookingStore';
+import { openPhone } from '@/utils/time';
+import { AppIcon } from '@/components/AppIcon';
+import { Button } from '@/components/Button';
+import { Card, Chip } from '@/components/Card';
+import { Input } from '@/components/Input';
+import { BottomSheet } from '@/components/BottomSheet';
+import { AudiologistCard, ContactSheet } from '@/components/AudiologistCard';
+import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
+import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+
+export default function DoctorsTabScreen() {
+  const router = useRouter();
+  const { t } = useTranslation();
+  const lang = useAuthStore((s) => s.language);
+  const filters = useBookingStore((s) => s.filters);
+  const setFilters = useBookingStore((s) => s.setFilters);
+  const resetFilters = useBookingStore((s) => s.resetFilters);
+  const startBooking = useBookingStore((s) => s.startBooking);
+
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draft, setDraft] = useState<FindFilters>(filters);
+  const [contactTarget, setContactTarget] = useState<{ name: string; phone: string } | null>(null);
+
+  const cfg = useQuery({ queryKey: ['config'], queryFn: () => api.get<AppConfig>('/config') });
+
+  const list = useQuery({
+    queryKey: ['audiologists', filters, lang],
+    queryFn: () =>
+      api.list<AudiologistSummary>('/audiologists', {
+        region: filters.regionId,
+        service: filters.serviceId,
+        availability: filters.availability,
+        insurance: filters.insurance,
+        language: filters.language,
+        gender: filters.gender,
+        q: filters.q,
+        limit: 40,
+      }),
+  });
+
+  const items = list.data?.data ?? [];
+  const total = list.data?.meta?.total ?? items.length;
+
+  const openFilterSheet = () => {
+    setDraft(filters);
+    setFilterOpen(true);
+  };
+
+  return (
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: COLORS.background }}>
+      <View style={styles.header}>
+        <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground }]}>
+          {t('find.audiologistsTitle')}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable
+            onPress={() => router.push('/find/location')}
+            accessibilityRole="button"
+            accessibilityLabel={t('find.guidedSearch')}
+            style={styles.pillAction}
+          >
+            <AppIcon name="location_on" size={18} color={COLORS.primary} />
+            <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>
+              {filters.regionName || t('find.guidedSearch')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={openFilterSheet}
+            accessibilityRole="button"
+            accessibilityLabel={t('find.filters')}
+            style={styles.filterBtn}
+          >
+            <AppIcon name="tune" size={22} color={COLORS.onSurface} />
+          </Pressable>
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <Input
+          leftIcon="search"
+          placeholder={t('find.searchRegion')}
+          value={filters.q ?? ''}
+          onChangeText={(q) => setFilters({ q })}
+        />
+
+        {/* Active filter chips */}
+        {(filters.regionName ||
+          filters.serviceName ||
+          filters.insurance ||
+          filters.availability ||
+          filters.language ||
+          filters.gender) && (
+          <View style={styles.chipRow}>
+            {!!filters.regionName && (
+              <Chip
+                label={filters.regionName}
+                icon="location_on"
+                trailingIcon="close"
+                onPress={() => setFilters({ regionId: undefined, regionName: undefined })}
+              />
+            )}
+            {!!filters.serviceName && (
+              <Chip
+                label={filters.serviceName}
+                trailingIcon="close"
+                onPress={() => setFilters({ serviceId: undefined, serviceName: undefined })}
+              />
+            )}
+            {!!filters.insurance && (
+              <Chip
+                label={filters.insurance}
+                trailingIcon="close"
+                onPress={() => setFilters({ insurance: undefined })}
+              />
+            )}
+            {!!filters.availability && (
+              <Chip
+                label={filters.availability}
+                trailingIcon="close"
+                onPress={() => setFilters({ availability: '' })}
+              />
+            )}
+            {!!filters.language && (
+              <Chip
+                label={filters.language === 'sw' ? 'Kiswahili' : 'English'}
+                trailingIcon="close"
+                onPress={() => setFilters({ language: '' })}
+              />
+            )}
+            {!!filters.gender && (
+              <Chip
+                label={filters.gender}
+                trailingIcon="close"
+                onPress={() => setFilters({ gender: '' })}
+              />
+            )}
+          </View>
+        )}
+
+        {/* Result Count + Verified Shield */}
+        <View style={styles.countRow}>
+          <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurface }]}>
+            {t('find.availableCount', { count: total })}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <AppIcon name="verified_user" size={16} color={COLORS.primary} />
+            <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
+              {t('common.verified')}
+            </Text>
+          </View>
+        </View>
+
+        {list.isLoading ? (
+          <SkeletonList count={3} />
+        ) : list.isError ? (
+          <ErrorState onRetry={() => void list.refetch()} />
+        ) : items.length === 0 ? (
+          <View style={{ gap: 16 }}>
+            <EmptyState
+              icon="person_search"
+              title={t('find.emptyTitle')}
+              body={t('find.emptyBody')}
+              actionLabel={t('find.changeService')}
+              onAction={() => router.push('/find/service')}
+              secondaryLabel={t('find.changeLocation')}
+              onSecondary={() => router.push('/find/location')}
+            />
+            {!!cfg.data?.supportPhone && (
+              <Card soft style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <AppIcon name="call" size={24} color={COLORS.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurface }]}>
+                    {t('find.needHelp')}
+                  </Text>
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onPrimaryContainer }]}>
+                    {cfg.data.supportPhone}
+                  </Text>
+                </View>
+                <Button
+                  label={t('find.callNow')}
+                  onPress={() => openPhone(cfg.data!.supportPhone)}
+                  style={{ minHeight: 44, paddingHorizontal: 14 }}
+                />
+              </Card>
+            )}
+          </View>
+        ) : (
+          <View style={{ gap: 14 }}>
+            {items.map((a) => (
+              <AudiologistCard
+                key={a.id}
+                item={a}
+                onOpenProfile={() => router.push(`/audiologist/${a.id}`)}
+                onBook={() => {
+                  startBooking(a);
+                  router.push(`/book/${a.id}/datetime`);
+                }}
+                onCall={() => setContactTarget({ name: a.clinic.name, phone: cfg.data?.supportPhone || '' })}
+              />
+            ))}
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Filter Bottom Sheet */}
+      <BottomSheet
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title={t('find.filters')}
+        right={
+          <Pressable
+            onPress={() => {
+              setDraft({});
+              resetFilters();
+              setFilterOpen(false);
+            }}
+          >
+            <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary, marginRight: 8 }]}>
+              {t('common.reset')}
+            </Text>
+          </Pressable>
+        }
+      >
+        <View style={{ gap: 8 }}>
+          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+            {t('find.availability')}
+          </Text>
+          <View style={styles.chipRow}>
+            {(
+              [
+                ['today', t('find.today')],
+                ['tomorrow', t('find.tomorrow')],
+                ['week', t('find.thisWeek')],
+              ] as const
+            ).map(([k, lbl]) => (
+              <Chip
+                key={k}
+                label={lbl}
+                selected={draft.availability === k}
+                onPress={() => setDraft((d) => ({ ...d, availability: d.availability === k ? '' : k }))}
+              />
+            ))}
+          </View>
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+            {t('find.insurance')}
+          </Text>
+          <View style={styles.chipRow}>
+            {['NHIF', 'Cash', 'AAR', 'Jubilee'].map((ins) => (
+              <Chip
+                key={ins}
+                label={ins}
+                selected={draft.insurance === ins}
+                onPress={() => setDraft((d) => ({ ...d, insurance: d.insurance === ins ? '' : ins }))}
+              />
+            ))}
+          </View>
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+            {t('find.language')}
+          </Text>
+          <View style={styles.chipRow}>
+            {(
+              [
+                ['en', 'English'],
+                ['sw', 'Kiswahili'],
+              ] as const
+            ).map(([k, lbl]) => (
+              <Chip
+                key={k}
+                label={lbl}
+                selected={draft.language === k}
+                onPress={() => setDraft((d) => ({ ...d, language: d.language === k ? '' : k }))}
+              />
+            ))}
+          </View>
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+            {t('find.genderPref')}
+          </Text>
+          <View style={styles.chipRow}>
+            {(
+              [
+                ['', t('find.any')],
+                ['female', t('find.female')],
+                ['male', t('find.male')],
+              ] as const
+            ).map(([k, lbl]) => (
+              <Chip
+                key={k || 'any'}
+                label={lbl}
+                selected={(draft.gender ?? '') === k}
+                onPress={() => setDraft((d) => ({ ...d, gender: k }))}
+              />
+            ))}
+          </View>
+        </View>
+
+        <Button
+          label={t('find.showResults')}
+          onPress={() => {
+            setFilters(draft);
+            setFilterOpen(false);
+          }}
+        />
+      </BottomSheet>
+
+      <ContactSheet
+        visible={!!contactTarget}
+        onClose={() => setContactTarget(null)}
+        clinicName={contactTarget?.name ?? ''}
+        phone={contactTarget?.phone ?? ''}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: SPACING.page,
+    paddingTop: 12,
+    paddingBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  pillAction: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primaryContainer,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  filterBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.outline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  body: {
+    paddingHorizontal: SPACING.page,
+    paddingBottom: 32,
+    gap: 14,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  countRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+});
