@@ -8,7 +8,14 @@ import type { User } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
 import { TopBar } from '@/components/TopBar';
 import { Button } from '@/components/Button';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function OtpVerifyScreen() {
   const router = useRouter();
@@ -18,6 +25,8 @@ export default function OtpVerifyScreen() {
     redirectTo?: string;
   }>();
   const { t } = useTranslation();
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const setSession = useAuthStore((s) => s.setSession);
 
   const [code, setCode] = useState('');
@@ -77,26 +86,26 @@ export default function OtpVerifyScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 6 }}>
-          <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground }]}>
+          <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground }]}>
             {t('auth.otpTitle')}
           </Text>
-          <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurfaceVariant }]}>
+          <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurfaceVariant }]}>
             {t('auth.otpSentTo', { phone })}
           </Text>
           <Pressable onPress={() => router.back()}>
-            <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
               {t('auth.changeNumber')}
             </Text>
           </Pressable>
         </View>
 
-        {!!hint && __DEV__ && (
+        {!!hint && (
           <View style={styles.devBox}>
-            <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onPrimaryContainer }]}>
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
               Dev SMS code: {hint}
             </Text>
           </View>
@@ -110,6 +119,7 @@ export default function OtpVerifyScreen() {
               setCode(v.replace(/\D/g, '').slice(0, 6));
             }}
             keyboardType="number-pad"
+            keyboardAppearance={isDark ? 'dark' : 'light'}
             maxLength={6}
             autoFocus
             accessibilityLabel={t('auth.otpTitle')}
@@ -121,24 +131,24 @@ export default function OtpVerifyScreen() {
               const active = code.length === i;
               return (
                 <View key={i} style={[styles.box, active && styles.boxActive, !!error && styles.boxError]}>
-                  <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onSurface }]}>{char}</Text>
+                  <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onSurface }]}>{char}</Text>
                 </View>
               );
             })}
           </View>
           {!!error && (
-            <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.error, marginTop: 8 }]}>{error}</Text>
+            <Text style={[TYPOGRAPHY.labelSm, { color: colors.error, marginTop: 8 }]}>{error}</Text>
           )}
         </View>
 
         <View style={{ alignItems: 'center' }}>
           {seconds > 0 ? (
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
               {t('auth.resendIn', { sec: seconds })}
             </Text>
           ) : (
             <Pressable onPress={onResend}>
-              <Text style={[TYPOGRAPHY.labelLg, { color: COLORS.primary }]}>
+              <Text style={[TYPOGRAPHY.labelLg, { color: colors.primary }]}>
                 {t('auth.resendNow')}
               </Text>
             </Pressable>
@@ -151,43 +161,44 @@ export default function OtpVerifyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 20,
-  },
-  devBox: {
-    padding: 12,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primaryContainer,
-  },
-  hiddenInput: {
-    position: 'absolute',
-    opacity: 0.01,
-    height: 56,
-    width: '100%',
-    zIndex: 2,
-  },
-  boxesRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  box: {
-    flex: 1,
-    height: 58,
-    borderRadius: RADIUS.default,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boxActive: {
-    borderColor: COLORS.primary,
-    borderWidth: 2,
-  },
-  boxError: {
-    borderColor: COLORS.error,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 20,
+    },
+    devBox: {
+      padding: 12,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primaryContainer,
+    },
+    hiddenInput: {
+      position: 'absolute',
+      opacity: 0.01,
+      height: 56,
+      width: '100%',
+      zIndex: 2,
+    },
+    boxesRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    box: {
+      flex: 1,
+      height: 58,
+      borderRadius: RADIUS.default,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.outline,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    boxActive: {
+      borderColor: colors.primary,
+      borderWidth: 2,
+    },
+    boxError: {
+      borderColor: colors.error,
+    },
+  });

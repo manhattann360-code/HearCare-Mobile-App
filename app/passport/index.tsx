@@ -1,5 +1,5 @@
-import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -7,19 +7,34 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { Appointment, PassportData } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getLocalScreenings, type StoredScreening } from '@/utils/localScreenings';
 import { formatEatTime, formatShortChipDate } from '@/utils/time';
 import { TopBar } from '@/components/TopBar';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
-import { CARD_SHADOW, COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function HearingPassportScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors, cardShadow } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
+  const [localList, setLocalList] = useState<StoredScreening[]>([]);
+
+  useEffect(() => {
+    void getLocalScreenings().then(setLocalList);
+  }, []);
 
   const passportQuery = useQuery({
     queryKey: ['hearing-passport', accessToken, lang],
@@ -35,29 +50,42 @@ export default function HearingPassportScreen() {
 
   const passport = passportQuery.data;
   const appointments = appointmentsQuery.data ?? [];
-  const screenings = passport?.screeningHistory ?? [];
+
+  const screenings = useMemo(() => {
+    const remote = passport?.screeningHistory ?? [];
+    const seen = new Set(remote.map((s) => s.id));
+    const merged = [
+      ...remote,
+      ...localList.filter((l) => !seen.has(l.id)),
+    ];
+    return merged.sort(
+      (a, b) => Date.parse(b.completedAt || '') - Date.parse(a.completedAt || ''),
+    );
+  }, [passport?.screeningHistory, localList]);
+
+  const latestScreening = passport?.latestScreening ?? screenings[0] ?? null;
 
   const passportId = passport?.passportNumber ?? (user ? `TZ-HC-${user.id.slice(-6).toUpperCase()}` : 'TZ-HC-GUEST');
   const holderName = user?.name || passport?.holderName || 'HearCare Patient';
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={t('passport.title')} />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Digital Passport Card */}
-        <View style={[styles.passportCard, CARD_SHADOW]}>
+        <View style={[styles.passportCard, cardShadow]}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.badgePill}>
-              <AppIcon name="badge" size={16} color={COLORS.primary} />
+              <AppIcon name="badge" size={16} color={colors.passportText} />
               <Text style={styles.badgeText}>{t('passport.cardBadge')}</Text>
             </View>
-            <AppIcon name="hearing" size={24} color={COLORS.primary} />
+            <AppIcon name="hearing" size={24} color={colors.passportText} />
           </View>
 
           <View style={{ gap: 4, marginTop: SPACING.sm }}>
             <Text style={styles.passportIdText}>{passportId}</Text>
             <Text style={styles.holderNameText}>{holderName}</Text>
-            <Text style={styles.phoneText}>{user?.phone || 'Guest Profile'}</Text>
+            <Text style={styles.phoneText}>{user?.phone || t('passport.guestProfile')}</Text>
           </View>
 
           <View style={styles.metricsRow}>
@@ -77,15 +105,15 @@ export default function HearingPassportScreen() {
                   styles.metricVal,
                   {
                     color:
-                      passport?.latestScreening?.result === 'pass'
-                        ? '#2E7D32'
-                        : passport?.latestScreening?.result === 'refer'
-                        ? '#E65100'
-                        : COLORS.onSurfaceVariant,
+                      latestScreening?.result === 'pass'
+                        ? colors.passportPass
+                        : latestScreening?.result === 'refer'
+                        ? colors.passportRefer
+                        : colors.passportSubtext,
                   },
                 ]}
               >
-                {passport?.latestScreening?.result ? passport.latestScreening.result.toUpperCase() : '—'}
+                {latestScreening?.result ? latestScreening.result.toUpperCase() : '—'}
               </Text>
               <Text style={styles.metricLabel}>{t('passport.latestResult')}</Text>
             </View>
@@ -95,12 +123,12 @@ export default function HearingPassportScreen() {
         {/* Doctor Visit Notice */}
         <Card soft style={styles.noticeCard}>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-            <AppIcon name="tips_and_updates" size={22} color={COLORS.primary} />
+            <AppIcon name="tips_and_updates" size={22} color={colors.primary} />
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onPrimaryContainer }]}>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
                 {t('passport.subtitle')}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, lineHeight: 20 }]}>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, lineHeight: 20 }]}>
                 {t('passport.doctorNotice')}
               </Text>
             </View>
@@ -110,11 +138,11 @@ export default function HearingPassportScreen() {
         {/* Screening History Section */}
         <View style={{ gap: 12 }}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+            <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
               {t('passport.screeningHistory')}
             </Text>
             <Pressable onPress={() => router.push('/screening')}>
-              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
                 + {t('passport.screenNow')}
               </Text>
             </Pressable>
@@ -126,23 +154,23 @@ export default function HearingPassportScreen() {
               return (
                 <Card key={s.id} style={styles.historyCard}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
                       <AppIcon
                         name={isPass ? 'check_circle' : 'warning'}
                         size={22}
-                        color={isPass ? '#2E7D32' : '#E65100'}
+                        color={isPass ? colors.onSuccessContainer : colors.onWarningContainer}
                       />
-                      <View>
-                        <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                           {isPass ? t('screening.passTitle') : t('screening.referTitle')}
                         </Text>
-                        <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, fontSize: 13 }]}>
+                        <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
                           {s.completedAt ? new Date(s.completedAt).toLocaleDateString() : 'Recent'}
                         </Text>
                       </View>
                     </View>
-                    <View style={[styles.resultPill, { backgroundColor: isPass ? '#E8F5E9' : '#FFF3E0' }]}>
-                      <Text style={[TYPOGRAPHY.labelSm, { color: isPass ? '#2E7D32' : '#E65100' }]}>
+                    <View style={[styles.resultPill, { backgroundColor: isPass ? colors.successContainer : colors.warningContainer }]}>
+                      <Text style={[TYPOGRAPHY.labelSm, { color: isPass ? colors.onSuccessContainer : colors.onWarningContainer }]}>
                         {s.totalScore} / 40
                       </Text>
                     </View>
@@ -152,8 +180,8 @@ export default function HearingPassportScreen() {
             })
           ) : (
             <Card style={{ alignItems: 'center', padding: SPACING.xl, gap: 12 }}>
-              <AppIcon name="hearing" size={32} color={COLORS.onSurfaceVariant} />
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, textAlign: 'center' }]}>
+              <AppIcon name="hearing" size={32} color={colors.onSurfaceVariant} />
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
                 {t('passport.emptyScreenings')}
               </Text>
               <Button
@@ -167,7 +195,7 @@ export default function HearingPassportScreen() {
 
         {/* Clinical Consultations Section */}
         <View style={{ gap: 12, marginTop: SPACING.sm }}>
-          <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+          <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
             {t('passport.clinicalAppointments')}
           </Text>
 
@@ -176,18 +204,18 @@ export default function HearingPassportScreen() {
               <Card key={a.id} style={{ gap: 8 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <View style={{ gap: 2, flex: 1 }}>
-                    <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+                    <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                       {a.service.name}
                     </Text>
-                    <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                    <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                       {a.audiologist.name} · {a.clinic.name}
                     </Text>
-                    <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.primary, fontSize: 13 }]}>
+                    <Text style={[TYPOGRAPHY.bodyMd, { color: colors.primary, fontSize: 13 }]}>
                       {formatShortChipDate(a.startAt.slice(0, 10), lang)} · {formatEatTime(a.startAt)}
                     </Text>
                   </View>
                   <View style={styles.statusPill}>
-                    <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer, textTransform: 'capitalize' }]}>
+                    <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer, textTransform: 'capitalize' }]}>
                       {a.status}
                     </Text>
                   </View>
@@ -196,7 +224,7 @@ export default function HearingPassportScreen() {
             ))
           ) : (
             <Card style={{ alignItems: 'center', padding: SPACING.lg, gap: 6 }}>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                 {t('passport.emptyAppointments')}
               </Text>
             </Card>
@@ -205,7 +233,7 @@ export default function HearingPassportScreen() {
 
         {/* Future EMR Diagnostic Note */}
         <Card soft style={{ marginTop: SPACING.sm }}>
-          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, textAlign: 'center', fontSize: 13 }]}>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center', fontSize: 13 }]}>
             {t('passport.disclaimer')}
           </Text>
         </Card>
@@ -214,98 +242,99 @@ export default function HearingPassportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    padding: SPACING.lg,
-    gap: SPACING.lg,
-  },
-  passportCard: {
-    backgroundColor: '#0F2F4A',
-    borderRadius: RADIUS.lg,
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  badgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-  },
-  badgeText: {
-    ...TYPOGRAPHY.labelSm,
-    color: '#E0F2FE',
-    letterSpacing: 0.8,
-  },
-  passportIdText: {
-    ...TYPOGRAPHY.headlineSm,
-    color: '#FFFFFF',
-    letterSpacing: 1.2,
-  },
-  holderNameText: {
-    ...TYPOGRAPHY.titleMd,
-    color: '#BAE6FD',
-  },
-  phoneText: {
-    ...TYPOGRAPHY.labelSm,
-    color: '#94A3B8',
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    marginTop: SPACING.xs,
-  },
-  metricItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  metricVal: {
-    ...TYPOGRAPHY.titleMd,
-    color: '#FFFFFF',
-  },
-  metricLabel: {
-    ...TYPOGRAPHY.labelSm,
-    color: '#94A3B8',
-    fontSize: 11,
-    marginTop: 2,
-  },
-  metricDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-  },
-  noticeCard: {
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.primary,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  historyCard: {
-    padding: SPACING.md,
-  },
-  resultPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADIUS.full,
-  },
-  statusPill: {
-    backgroundColor: COLORS.primaryContainer,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.sm,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      padding: SPACING.lg,
+      gap: SPACING.lg,
+    },
+    passportCard: {
+      backgroundColor: colors.passportBg,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+      gap: SPACING.md,
+    },
+    cardHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    badgePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.passportOverlay,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: RADIUS.full,
+    },
+    badgeText: {
+      ...TYPOGRAPHY.labelSm,
+      color: colors.passportText,
+      letterSpacing: 0.8,
+    },
+    passportIdText: {
+      ...TYPOGRAPHY.headlineSm,
+      color: colors.passportText,
+      letterSpacing: 1.2,
+    },
+    holderNameText: {
+      ...TYPOGRAPHY.titleMd,
+      color: colors.passportSubtext,
+    },
+    phoneText: {
+      ...TYPOGRAPHY.labelSm,
+      color: colors.passportSubtext,
+    },
+    metricsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.passportPanel,
+      borderRadius: RADIUS.md,
+      padding: SPACING.md,
+      marginTop: SPACING.xs,
+    },
+    metricItem: {
+      alignItems: 'center',
+      flex: 1,
+    },
+    metricVal: {
+      ...TYPOGRAPHY.titleMd,
+      color: colors.passportText,
+    },
+    metricLabel: {
+      ...TYPOGRAPHY.labelSm,
+      color: colors.passportSubtext,
+      fontSize: 11,
+      marginTop: 2,
+    },
+    metricDivider: {
+      width: 1,
+      height: 24,
+      backgroundColor: colors.passportDivider,
+    },
+    noticeCard: {
+      borderLeftWidth: 4,
+      borderLeftColor: colors.primary,
+    },
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    historyCard: {
+      padding: SPACING.md,
+    },
+    resultPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: RADIUS.full,
+    },
+    statusPill: {
+      backgroundColor: colors.primaryContainer,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: RADIUS.sm,
+    },
+  });

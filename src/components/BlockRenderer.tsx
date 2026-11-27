@@ -1,28 +1,39 @@
 import React from 'react';
 import { Image, Linking, StyleSheet, Text, View } from 'react-native';
 import type { ArticleBlock, TextRun } from '@/api/types';
-import { COLORS, FONT, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  FONT,
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 import { AppIcon } from './AppIcon';
 
 function InlineRuns({
   runs,
   scale = 1,
-  color = COLORS.onSurface,
+  color,
 }: {
   runs: TextRun[];
   scale?: number;
   color?: string;
 }) {
+  const { colors } = useTheme();
+  const resolvedColor = color ?? colors.onSurface;
+
   return (
-    <Text style={[TYPOGRAPHY.bodyLg, { fontSize: 16 * scale, lineHeight: 25 * scale, color }]}>
+    <Text style={[TYPOGRAPHY.bodyLg, { fontSize: 16 * scale, lineHeight: 25 * scale, color: resolvedColor }]}>
       {runs.map((r, i) => (
         <Text
           key={i}
           onPress={r.href ? () => void Linking.openURL(r.href!) : undefined}
           style={[
-            r.bold && { fontFamily: FONT.bold },
+            r.bold && { fontFamily: FONT.bold, fontWeight: '700' },
             r.italic && { fontStyle: 'italic' },
-            r.href && { color: COLORS.primary, textDecorationLine: 'underline' },
+            r.href && { color: colors.primary, textDecorationLine: 'underline' },
           ]}
         >
           {r.text}
@@ -33,6 +44,9 @@ function InlineRuns({
 }
 
 export function BlockRenderer({ blocks, scale = 1 }: { blocks: ArticleBlock[]; scale?: number }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View style={{ gap: 16 }}>
       {blocks.map((b, idx) => {
@@ -47,7 +61,7 @@ export function BlockRenderer({ blocks, scale = 1 }: { blocks: ArticleBlock[]; s
                   {
                     fontSize: (b.level === 2 ? 20 : 17) * scale,
                     lineHeight: (b.level === 2 ? 27 : 24) * scale,
-                    color: COLORS.onBackground,
+                    color: colors.onBackground,
                     marginTop: 6,
                   },
                 ]}
@@ -65,7 +79,7 @@ export function BlockRenderer({ blocks, scale = 1 }: { blocks: ArticleBlock[]; s
                     <Text
                       style={[
                         TYPOGRAPHY.labelLg,
-                        { color: COLORS.primary, fontSize: 16 * scale, width: 22 },
+                        { color: colors.primary, fontSize: 16 * scale, width: 22 },
                       ]}
                     >
                       {b.ordered ? `${i + 1}.` : '•'}
@@ -87,7 +101,7 @@ export function BlockRenderer({ blocks, scale = 1 }: { blocks: ArticleBlock[]; s
                   accessibilityLabel={b.caption ?? 'Article illustration'}
                 />
                 {!!b.caption && (
-                  <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                  <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                     {b.caption}
                   </Text>
                 )}
@@ -98,11 +112,11 @@ export function BlockRenderer({ blocks, scale = 1 }: { blocks: ArticleBlock[]; s
               <View key={idx} style={styles.callout}>
                 {!!b.title && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <AppIcon name="info" size={20} color={COLORS.primary} />
+                    <AppIcon name="info" size={20} color={colors.primary} />
                     <Text
                       style={[
                         TYPOGRAPHY.titleMd,
-                        { color: COLORS.onSurface, fontSize: 17 * scale, flex: 1 },
+                        { color: colors.onSurface, fontSize: 17 * scale, flex: 1 },
                       ]}
                     >
                       {b.title}
@@ -122,33 +136,34 @@ export function BlockRenderer({ blocks, scale = 1 }: { blocks: ArticleBlock[]; s
   );
 }
 
-const styles = StyleSheet.create({
-  listRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-  },
-  img: {
-    width: '100%',
-    height: 200,
-    borderRadius: RADIUS.default,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    backgroundColor: COLORS.surfaceVariant,
-  },
-  callout: {
-    backgroundColor: COLORS.primaryContainer,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.primary,
-    borderRadius: RADIUS.default,
-    padding: SPACING.lg,
-    gap: 10,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.outlineVariant,
-    marginVertical: 4,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    listRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 6,
+    },
+    img: {
+      width: '100%',
+      height: 200,
+      borderRadius: RADIUS.default,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      backgroundColor: colors.surfaceVariant,
+    },
+    callout: {
+      backgroundColor: colors.primaryContainer,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderLeftWidth: 4,
+      borderLeftColor: colors.primary,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+      gap: 10,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.outlineVariant,
+      marginVertical: 4,
+    },
+  });

@@ -13,18 +13,27 @@ const ONBOARDED_KEY = 'hc_onboarded';
 const TIP_DISMISSED_KEY = 'hc_tip_dismissed_day';
 
 async function setSecure(k: string, v: string | null) {
-  if (Platform.OS === 'web') {
-    if (v === null) localStorage.removeItem(k);
-    else localStorage.setItem(k, v);
-    return;
+  try {
+    if (Platform.OS === 'web') {
+      if (v === null) localStorage.removeItem(k);
+      else localStorage.setItem(k, v);
+      return;
+    }
+    if (v === null) await SecureStore.deleteItemAsync(k);
+    else await SecureStore.setItemAsync(k, v);
+  } catch (e) {
+    console.warn('SecureStore set error:', e);
   }
-  if (v === null) await SecureStore.deleteItemAsync(k);
-  else await SecureStore.setItemAsync(k, v);
 }
 
 async function getSecure(k: string): Promise<string | null> {
-  if (Platform.OS === 'web') return localStorage.getItem(k);
-  return SecureStore.getItemAsync(k);
+  try {
+    if (Platform.OS === 'web') return localStorage.getItem(k);
+    return await SecureStore.getItemAsync(k);
+  } catch (e) {
+    console.warn('SecureStore get error:', e);
+    return null;
+  }
 }
 
 interface AuthState {
@@ -56,32 +65,37 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   tipDismissedDay: null,
 
   hydrate: async () => {
-    const [access, refresh, langRaw, onb, tipDay] = await Promise.all([
-      getSecure(ACCESS_KEY),
-      getSecure(REFRESH_KEY),
-      AsyncStorage.getItem(LANG_KEY),
-      AsyncStorage.getItem(ONBOARDED_KEY),
-      AsyncStorage.getItem(TIP_DISMISSED_KEY),
-    ]);
-    const language: Lang = langRaw === 'sw' ? 'sw' : 'en';
-    await i18n.changeLanguage(language);
-    set({
-      accessToken: access,
-      refreshToken: refresh,
-      language,
-      onboarded: onb === '1',
-      tipDismissedDay: tipDay,
-    });
+    try {
+      const [access, refresh, langRaw, onb, tipDay] = await Promise.all([
+        getSecure(ACCESS_KEY),
+        getSecure(REFRESH_KEY),
+        AsyncStorage.getItem(LANG_KEY).catch(() => null),
+        AsyncStorage.getItem(ONBOARDED_KEY).catch(() => null),
+        AsyncStorage.getItem(TIP_DISMISSED_KEY).catch(() => null),
+      ]);
+      const language: Lang = langRaw === 'sw' ? 'sw' : 'en';
+      await i18n.changeLanguage(language).catch(() => {});
+      set({
+        accessToken: access,
+        refreshToken: refresh,
+        language,
+        onboarded: onb === '1',
+        tipDismissedDay: tipDay,
+      });
 
-    if (access) {
-      try {
-        const user = await api.get<User>('/me');
-        set({ user });
-      } catch {
-        // if refresh hook cleared tokens, user remains null
+      if (access) {
+        try {
+          const user = await api.get<User>('/me');
+          set({ user });
+        } catch {
+          // if refresh hook cleared tokens, user remains null
+        }
       }
+    } catch (e) {
+      console.warn('Auth hydrate error:', e);
+    } finally {
+      set({ hydrated: true });
     }
-    set({ hydrated: true });
   },
 
   setLanguage: async (language) => {

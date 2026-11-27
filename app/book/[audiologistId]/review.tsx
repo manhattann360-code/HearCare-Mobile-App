@@ -17,7 +17,14 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { BottomSheet } from '@/components/BottomSheet';
 import { SignInSheet } from '@/components/SignInSheet';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 function newUuid() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -31,6 +38,8 @@ export default function BookReviewConfirmScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const lang = useAuthStore((s) => s.language);
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -109,7 +118,7 @@ export default function BookReviewConfirmScreen() {
         }`;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar
         title={t('booking.reviewTitle')}
         step={isReschedule ? 2 : 3}
@@ -123,8 +132,8 @@ export default function BookReviewConfirmScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
                 <Avatar uri={aud.photoUrl} initials={aud.initials} size={48} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{aud.name}</Text>
-                  <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                  <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>{aud.name}</Text>
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                     {aud.clinic.name} · {aud.clinic.region}
                   </Text>
                 </View>
@@ -135,57 +144,57 @@ export default function BookReviewConfirmScreen() {
           {!isReschedule && (
             <View style={[styles.summaryRow, styles.dividerTop]}>
               <View style={{ flex: 1 }}>
-                <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                   {t('booking.service')}
                 </Text>
-                <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>
+                <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface }]}>
                   {draft.serviceName}
                 </Text>
               </View>
               <Pressable onPress={() => router.replace(`/book/${audiologistId}/details`)}>
-                <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>{t('common.edit')}</Text>
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>{t('common.edit')}</Text>
               </Pressable>
             </View>
           )}
 
           <View style={[styles.summaryRow, styles.dividerTop]}>
             <View style={{ flex: 1 }}>
-              <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+              <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                 {t('booking.date')}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>
+              <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface }]}>
                 {draft.startAt ? formatLongDate(draft.startAt, lang) : '—'}
               </Text>
             </View>
             <Pressable onPress={() => router.replace(`/book/${audiologistId}/datetime`)}>
-              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>{t('common.edit')}</Text>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>{t('common.edit')}</Text>
             </Pressable>
           </View>
 
           <View style={[styles.summaryRow, styles.dividerTop]}>
             <View style={{ flex: 1 }}>
-              <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+              <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                 {t('booking.time')}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>
+              <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface }]}>
                 {draft.startAt ? `${formatEatTime(draft.startAt)} (EAT)` : '—'}
               </Text>
             </View>
             <Pressable onPress={() => router.replace(`/book/${audiologistId}/datetime`)}>
-              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>{t('common.edit')}</Text>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>{t('common.edit')}</Text>
             </Pressable>
           </View>
 
           {!isReschedule && (
             <View style={[styles.summaryRow, styles.dividerTop]}>
               <View style={{ flex: 1 }}>
-                <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                   {t('booking.bookedFor')}
                 </Text>
-                <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>{whoLabel}</Text>
+                <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface }]}>{whoLabel}</Text>
               </View>
               <Pressable onPress={() => router.replace(`/book/${audiologistId}/details`)}>
-                <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>{t('common.edit')}</Text>
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>{t('common.edit')}</Text>
               </Pressable>
             </View>
           )}
@@ -194,38 +203,38 @@ export default function BookReviewConfirmScreen() {
         {/* Info Card */}
         <Card soft style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <AppIcon name="verified_user" size={22} color={COLORS.primary} />
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface, flex: 1 }]}>
+            <AppIcon name="verified_user" size={22} color={colors.primary} />
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>
               {t('booking.payAtClinic')}{' '}
               {aud?.acceptsInsurance?.length ? `${aud.acceptsInsurance.join(' / ')}` : ''}
             </Text>
           </View>
-          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onPrimaryContainer }]}>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onPrimaryContainer }]}>
             {t('booking.arriveEarly')}
           </Text>
         </Card>
 
         {/* Reminder Card */}
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <AppIcon name="notifications_active" size={22} color={COLORS.primary} />
-          <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurface, flex: 1 }]}>
+          <AppIcon name="notifications_active" size={22} color={colors.primary} />
+          <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface, flex: 1 }]}>
             {t('booking.reminderRow')}
           </Text>
           <Switch
             value={draft.remindersEnabled}
             onValueChange={(v) => updateDraft({ remindersEnabled: v })}
-            trackColor={{ false: COLORS.outline, true: COLORS.primary }}
-            thumbColor={COLORS.onPrimary}
+            trackColor={{ false: colors.outline, true: colors.primary }}
+            thumbColor={colors.onPrimary}
           />
         </Card>
 
         {!!errorMsg && (
-          <Card style={{ backgroundColor: COLORS.errorContainer, borderColor: COLORS.error }}>
-            <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.error }]}>{errorMsg}</Text>
+          <Card style={{ backgroundColor: colors.errorContainer, borderColor: colors.error }}>
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.error }]}>{errorMsg}</Text>
           </Card>
         )}
 
-        <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant, textAlign: 'center' }]}>
+        <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
           {t('booking.cancelPolicy')}
         </Text>
       </ScrollView>
@@ -257,9 +266,9 @@ export default function BookReviewConfirmScreen() {
       >
         <View style={{ alignItems: 'center', gap: 12 }}>
           <View style={styles.amberCircle}>
-            <AppIcon name="schedule" size={34} color={COLORS.warning} />
+            <AppIcon name="schedule" size={34} color={colors.warning} />
           </View>
-          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, textAlign: 'center' }]}>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
             {t('booking.slotTakenBody')}
           </Text>
         </View>
@@ -275,7 +284,7 @@ export default function BookReviewConfirmScreen() {
                 }}
                 style={styles.altChip}
               >
-                <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onPrimaryContainer }]}>
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
                   {alt.label}
                 </Text>
               </Pressable>
@@ -295,44 +304,45 @@ export default function BookReviewConfirmScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 16,
-    paddingBottom: 24,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 14,
-  },
-  dividerTop: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-  },
-  footer: {
-    padding: SPACING.page,
-    backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-  },
-  amberCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: COLORS.warningContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  altChip: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primaryContainer,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    justifyContent: 'center',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 16,
+      paddingBottom: 24,
+    },
+    summaryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      paddingVertical: 14,
+    },
+    dividerTop: {
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+    },
+    footer: {
+      padding: SPACING.page,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+    },
+    amberCircle: {
+      width: 68,
+      height: 68,
+      borderRadius: 34,
+      backgroundColor: colors.warningContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    altChip: {
+      minHeight: 44,
+      paddingHorizontal: 14,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.primaryContainer,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      justifyContent: 'center',
+    },
+  });

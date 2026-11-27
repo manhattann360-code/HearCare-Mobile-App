@@ -4,21 +4,29 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
-import { COLORS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function MaintenanceScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const { message } = useLocalSearchParams<{ message?: string }>();
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.iconCircle}>
-        <AppIcon name="info" size={44} color={COLORS.primary} />
+        <AppIcon name="info" size={44} color={colors.primary} />
       </View>
-      <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground, textAlign: 'center' }]}>
+      <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground, textAlign: 'center' }]}>
         HearCare Tanzania
       </Text>
-      <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurfaceVariant, textAlign: 'center' }]}>
+      <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
         {message || 'We are improving HearCare. Please try again soon.'}
       </Text>
       <Button
@@ -30,21 +38,22 @@ export default function MaintenanceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: SPACING.xl,
-    gap: 16,
-  },
-  iconCircle: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: COLORS.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: SPACING.xl,
+      gap: 16,
+    },
+    iconCircle: {
+      width: 88,
+      height: 88,
+      borderRadius: 44,
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });

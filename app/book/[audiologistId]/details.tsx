@@ -12,12 +12,21 @@ import { TopBar } from '@/components/TopBar';
 import { Input } from '@/components/Input';
 import { Button } from '@/components/Button';
 import { AppIcon } from '@/components/AppIcon';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function BookServiceDetailsScreen() {
   const { audiologistId } = useLocalSearchParams<{ audiologistId: string }>();
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const draft = useBookingStore((s) => s.draft);
   const updateDraft = useBookingStore((s) => s.updateDraft);
@@ -56,13 +65,13 @@ export default function BookServiceDetailsScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={t('booking.title')} step={2} totalSteps={3} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           {/* Select a service */}
           <View style={{ gap: 10 }}>
-            <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+            <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
               {t('booking.selectService')}
             </Text>
             {services.map((s) => {
@@ -79,13 +88,13 @@ export default function BookServiceDetailsScreen() {
                   style={[styles.serviceRow, selected && styles.serviceRowActive]}
                 >
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{s.name}</Text>
-                    <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                    <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>{s.name}</Text>
+                    <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                       {t('booking.aboutDuration', { min: slotMinutes })}
                     </Text>
                   </View>
                   <View style={[styles.radio, selected && styles.radioOn]}>
-                    {selected && <AppIcon name="check" size={16} color={COLORS.onPrimary} />}
+                    {selected && <AppIcon name="check" size={16} color={colors.onPrimary} />}
                   </View>
                 </Pressable>
               );
@@ -94,7 +103,7 @@ export default function BookServiceDetailsScreen() {
 
           {/* Who is this appointment for */}
           <View style={{ gap: 10 }}>
-            <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+            <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
               {t('booking.whoFor')}
             </Text>
             <View style={styles.segRow}>
@@ -116,7 +125,7 @@ export default function BookServiceDetailsScreen() {
                       numberOfLines={1}
                       style={[
                         TYPOGRAPHY.labelMd,
-                        { color: active ? COLORS.onPrimary : COLORS.onSurface },
+                        { color: active ? colors.onPrimary : colors.onSurface },
                       ]}
                     >
                       {lbl}
@@ -166,65 +175,66 @@ export default function BookServiceDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 22,
-    paddingBottom: 24,
-  },
-  serviceRow: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.outline,
-    borderRadius: RADIUS.default,
-    padding: SPACING.lg,
-  },
-  serviceRowActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryContainer,
-  },
-  radio: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOn: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primary,
-  },
-  segRow: {
-    flexDirection: 'row',
-    gap: 6,
-    padding: 4,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    borderRadius: RADIUS.default,
-  },
-  segBtn: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  segBtnActive: {
-    backgroundColor: COLORS.primary,
-  },
-  footer: {
-    padding: SPACING.page,
-    backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 22,
+      paddingBottom: 24,
+    },
+    serviceRow: {
+      minHeight: 72,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+    },
+    serviceRowActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryContainer,
+    },
+    radio: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: colors.outline,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioOn: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primary,
+    },
+    segRow: {
+      flexDirection: 'row',
+      gap: 6,
+      padding: 4,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+    },
+    segBtn: {
+      flex: 1,
+      minHeight: 48,
+      borderRadius: RADIUS.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 6,
+    },
+    segBtnActive: {
+      backgroundColor: colors.primary,
+    },
+    footer: {
+      padding: SPACING.page,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+    },
+  });

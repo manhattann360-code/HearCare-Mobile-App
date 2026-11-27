@@ -7,19 +7,26 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { Appointment } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
-import { useBookingStore } from '@/store/useBookingStore';
 import { formatCardDateParts, isTomorrowEat } from '@/utils/time';
 import { Button } from '@/components/Button';
 import { Card, Pill } from '@/components/Card';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function MyBookingsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const accessToken = useAuthStore((s) => s.accessToken);
-  const startBooking = useBookingStore((s) => s.startBooking);
   const [scope, setScope] = useState<'upcoming' | 'past'>('upcoming');
 
   const query = useQuery({
@@ -44,9 +51,9 @@ export default function MyBookingsScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={styles.header}>
-        <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground }]}>
+        <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground }]}>
           {t('bookings.title')}
         </Text>
       </View>
@@ -77,7 +84,7 @@ export default function MyBookingsScreen() {
                     <Text
                       style={[
                         TYPOGRAPHY.labelLg,
-                        { color: active ? COLORS.onPrimary : COLORS.onSurfaceVariant },
+                        { color: active ? colors.onPrimary : colors.onSurfaceVariant },
                       ]}
                     >
                       {t(`bookings.${tab}`)}
@@ -109,13 +116,13 @@ export default function MyBookingsScreen() {
                     <Card key={a.id} style={{ gap: 12 }}>
                       <View style={{ flexDirection: 'row', gap: 12 }}>
                         <View style={styles.dateBlock}>
-                          <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
+                          <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
                             {parts.weekday}
                           </Text>
-                          <Text style={[TYPOGRAPHY.headlineMd, { color: COLORS.primary }]}>
+                          <Text style={[TYPOGRAPHY.headlineMd, { color: colors.primary }]}>
                             {parts.day}
                           </Text>
-                          <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
+                          <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
                             {parts.month}
                           </Text>
                         </View>
@@ -127,13 +134,13 @@ export default function MyBookingsScreen() {
                             )}
                             <Pill label={st.label} tone={st.tone} icon={st.icon} />
                           </View>
-                          <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurface }]}>
+                          <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
                             {parts.time} (EAT)
                           </Text>
-                          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+                          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                             {a.audiologist.name}
                           </Text>
-                          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                             {a.clinic.name}
                             {a.clinic.region ? ` · ${a.clinic.region}` : ''}
                           </Text>
@@ -178,53 +185,54 @@ export default function MyBookingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    paddingHorizontal: SPACING.page,
-    paddingTop: 12,
-    paddingBottom: 10,
-  },
-  body: {
-    paddingHorizontal: SPACING.page,
-    paddingBottom: 32,
-    gap: 16,
-  },
-  tabs: {
-    flexDirection: 'row',
-    gap: 8,
-    padding: 4,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    borderRadius: RADIUS.default,
-  },
-  tab: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabActive: {
-    backgroundColor: COLORS.primary,
-  },
-  dateBlock: {
-    width: 64,
-    paddingVertical: 10,
-    borderRadius: RADIUS.default,
-    backgroundColor: COLORS.primaryContainer,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardFoot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-    paddingTop: 12,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    header: {
+      paddingHorizontal: SPACING.page,
+      paddingTop: 12,
+      paddingBottom: 10,
+    },
+    body: {
+      paddingHorizontal: SPACING.page,
+      paddingBottom: 32,
+      gap: 16,
+    },
+    tabs: {
+      flexDirection: 'row',
+      gap: 8,
+      padding: 4,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+    },
+    tab: {
+      flex: 1,
+      minHeight: 48,
+      borderRadius: RADIUS.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabActive: {
+      backgroundColor: colors.primary,
+    },
+    dateBlock: {
+      width: 64,
+      paddingVertical: 10,
+      borderRadius: RADIUS.default,
+      backgroundColor: colors.primaryContainer,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cardFoot: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+      paddingTop: 12,
+    },
+  });

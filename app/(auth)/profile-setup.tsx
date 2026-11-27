@@ -11,12 +11,21 @@ import { TopBar } from '@/components/TopBar';
 import { Input } from '@/components/Input';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function ProfileSetupScreen() {
   const router = useRouter();
   const { redirectTo } = useLocalSearchParams<{ redirectTo?: string }>();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const setUser = useAuthStore((s) => s.setUser);
   const language = useAuthStore((s) => s.language);
 
@@ -54,14 +63,14 @@ export default function ProfileSetupScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar hideBack />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <View style={{ gap: 4 }}>
-          <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>
+          <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
             {t('auth.profileSetupAlmost')}
           </Text>
-          <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground }]}>
+          <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground }]}>
             {t('auth.profileSetupTitle')}
           </Text>
         </View>
@@ -74,7 +83,7 @@ export default function ProfileSetupScreen() {
         />
 
         <View style={{ gap: 8 }}>
-          <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurface }]}>{t('auth.region')}</Text>
+          <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>{t('auth.region')}</Text>
           <View style={styles.regionWrap}>
             {regions.data?.map((r) => {
               const active = (regionId ?? regions.data?.[0]?.id) === r.id;
@@ -87,7 +96,7 @@ export default function ProfileSetupScreen() {
                   <Text
                     style={[
                       TYPOGRAPHY.labelMd,
-                      { color: active ? COLORS.onPrimary : COLORS.onSurface },
+                      { color: active ? colors.onPrimary : colors.onSurface },
                     ]}
                   >
                     {r.name}
@@ -99,14 +108,14 @@ export default function ProfileSetupScreen() {
         </View>
 
         <Card style={styles.toggleRow}>
-          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, flex: 1 }]}>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1 }]}>
             {t('auth.remindersToggle')}
           </Text>
           <Switch
             value={reminders}
             onValueChange={setReminders}
-            trackColor={{ false: COLORS.outline, true: COLORS.primary }}
-            thumbColor={COLORS.onPrimary}
+            trackColor={{ false: colors.outline, true: colors.primary }}
+            thumbColor={colors.onPrimary}
           />
         </Card>
 
@@ -119,31 +128,32 @@ export default function ProfileSetupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 20,
-  },
-  regionWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  regionChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-  },
-  regionChipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 20,
+    },
+    regionWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    regionChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+    },
+    regionChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    toggleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+  });

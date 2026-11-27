@@ -16,11 +16,20 @@ import { Input } from '@/components/Input';
 import { BottomSheet } from '@/components/BottomSheet';
 import { AudiologistCard, ContactSheet } from '@/components/AudiologistCard';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function DoctorsTabScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const filters = useBookingStore((s) => s.filters);
   const setFilters = useBookingStore((s) => s.setFilters);
@@ -57,9 +66,9 @@ export default function DoctorsTabScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={styles.header}>
-        <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground }]}>
+        <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground }]}>
           {t('find.audiologistsTitle')}
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -69,8 +78,8 @@ export default function DoctorsTabScreen() {
             accessibilityLabel={t('find.guidedSearch')}
             style={styles.pillAction}
           >
-            <AppIcon name="location_on" size={18} color={COLORS.primary} />
-            <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>
+            <AppIcon name="location_on" size={18} color={colors.primary} />
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
               {filters.regionName || t('find.guidedSearch')}
             </Text>
           </Pressable>
@@ -80,7 +89,7 @@ export default function DoctorsTabScreen() {
             accessibilityLabel={t('find.filters')}
             style={styles.filterBtn}
           >
-            <AppIcon name="tune" size={22} color={COLORS.onSurface} />
+            <AppIcon name="tune" size={22} color={colors.onSurface} />
           </Pressable>
         </View>
       </View>
@@ -149,12 +158,12 @@ export default function DoctorsTabScreen() {
 
         {/* Result Count + Verified Shield */}
         <View style={styles.countRow}>
-          <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurface }]}>
+          <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
             {t('find.availableCount', { count: total })}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <AppIcon name="verified_user" size={16} color={COLORS.primary} />
-            <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
+            <AppIcon name="verified_user" size={16} color={colors.primary} />
+            <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
               {t('common.verified')}
             </Text>
           </View>
@@ -177,12 +186,12 @@ export default function DoctorsTabScreen() {
             />
             {!!cfg.data?.supportPhone && (
               <Card soft style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <AppIcon name="call" size={24} color={COLORS.primary} />
+                <AppIcon name="call" size={24} color={colors.primary} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurface }]}>
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
                     {t('find.needHelp')}
                   </Text>
-                  <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onPrimaryContainer }]}>
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onPrimaryContainer }]}>
                     {cfg.data.supportPhone}
                   </Text>
                 </View>
@@ -225,14 +234,14 @@ export default function DoctorsTabScreen() {
               setFilterOpen(false);
             }}
           >
-            <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary, marginRight: 8 }]}>
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary, marginRight: 8 }]}>
               {t('common.reset')}
             </Text>
           </Pressable>
         }
       >
         <View style={{ gap: 8 }}>
-          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
             {t('find.availability')}
           </Text>
           <View style={styles.chipRow}>
@@ -254,7 +263,7 @@ export default function DoctorsTabScreen() {
         </View>
 
         <View style={{ gap: 8 }}>
-          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
             {t('find.insurance')}
           </Text>
           <View style={styles.chipRow}>
@@ -270,7 +279,7 @@ export default function DoctorsTabScreen() {
         </View>
 
         <View style={{ gap: 8 }}>
-          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
             {t('find.language')}
           </Text>
           <View style={styles.chipRow}>
@@ -291,7 +300,7 @@ export default function DoctorsTabScreen() {
         </View>
 
         <View style={{ gap: 8 }}>
-          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
             {t('find.genderPref')}
           </Text>
           <View style={styles.chipRow}>
@@ -331,48 +340,49 @@ export default function DoctorsTabScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    paddingHorizontal: SPACING.page,
-    paddingTop: 12,
-    paddingBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  pillAction: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primaryContainer,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  filterBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  body: {
-    paddingHorizontal: SPACING.page,
-    paddingBottom: 32,
-    gap: 14,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  countRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    header: {
+      paddingHorizontal: SPACING.page,
+      paddingTop: 12,
+      paddingBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    pillAction: {
+      minHeight: 44,
+      paddingHorizontal: 12,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.primaryContainer,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    filterBtn: {
+      width: 48,
+      height: 48,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    body: {
+      paddingHorizontal: SPACING.page,
+      paddingBottom: 32,
+      gap: 14,
+    },
+    chipRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    countRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+  });

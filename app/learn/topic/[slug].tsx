@@ -12,12 +12,21 @@ import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
-import { CARD_SHADOW, COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function LearnTopicScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors, cardShadow } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
 
   const topics = useQuery({
@@ -33,7 +42,7 @@ export default function LearnTopicScreen() {
   });
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={topic?.name || t('learn.topics')} />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {articles.isLoading ? (
@@ -48,21 +57,21 @@ export default function LearnTopicScreen() {
               <Pressable
                 key={a.id}
                 onPress={() => router.push(`/learn/article/${a.slug}`)}
-                style={[styles.articleCard, CARD_SHADOW]}
+                style={[styles.articleCard, cardShadow]}
               >
                 {a.heroImageUrl ? (
                   <Image source={{ uri: a.heroImageUrl }} style={styles.thumb} resizeMode="cover" />
                 ) : (
                   <View style={[styles.thumb, styles.thumbFallback]}>
-                    <AppIcon name="menu_book" size={28} color={COLORS.primary} />
+                    <AppIcon name="menu_book" size={28} color={colors.primary} />
                   </View>
                 )}
                 <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
+                  <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
                     {a.tag.toUpperCase()} · {t('home.minRead', { count: a.readMinutes })}
                   </Text>
-                  <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{a.title}</Text>
-                  <Text numberOfLines={2} style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                  <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>{a.title}</Text>
+                  <Text numberOfLines={2} style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                     {a.summary}
                   </Text>
                 </View>
@@ -74,12 +83,12 @@ export default function LearnTopicScreen() {
         {/* Amber Warning Card */}
         <Card style={styles.warningCard}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <AppIcon name="warning" size={22} color={COLORS.warning} />
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onWarningContainer }]}>
+            <AppIcon name="warning" size={22} color={colors.warning} />
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onWarningContainer }]}>
               {t('learn.whenToSeeTitle')}
             </Text>
           </View>
-          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface }]}>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>
             {t('learn.whenToSeeBody')}
           </Text>
           <Button label={t('home.findTitle')} onPress={() => router.push('/find/location')} />
@@ -89,35 +98,36 @@ export default function LearnTopicScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 20,
-    paddingBottom: 32,
-  },
-  articleCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    borderRadius: RADIUS.default,
-    padding: 12,
-  },
-  thumb: {
-    width: 90,
-    height: 90,
-    borderRadius: RADIUS.md,
-  },
-  thumbFallback: {
-    backgroundColor: COLORS.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  warningCard: {
-    backgroundColor: COLORS.warningContainer,
-    borderColor: COLORS.warning,
-    gap: 10,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 20,
+      paddingBottom: 32,
+    },
+    articleCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: 12,
+    },
+    thumb: {
+      width: 90,
+      height: 90,
+      borderRadius: RADIUS.md,
+    },
+    thumbFallback: {
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    warningCard: {
+      backgroundColor: colors.warningContainer,
+      borderColor: colors.warning,
+      gap: 10,
+    },
+  });

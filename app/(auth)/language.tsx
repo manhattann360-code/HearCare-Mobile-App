@@ -8,11 +8,20 @@ import type { Lang } from '@/api/types';
 import { HearCareLogo } from '@/components/HearCareLogo';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function LanguageWelcomeScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const current = useAuthStore((s) => s.language);
   const setLanguage = useAuthStore((s) => s.setLanguage);
   const completeOnboarding = useAuthStore((s) => s.completeOnboarding);
@@ -36,16 +45,16 @@ export default function LanguageWelcomeScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.hero}>
           <View style={styles.heroCircle}>
             <HearCareLogo size={54} />
           </View>
-          <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground, textAlign: 'center' }]}>
+          <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground, textAlign: 'center' }]}>
             {t('auth.welcomeTitle')}
           </Text>
-          <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurfaceVariant, textAlign: 'center' }]}>
+          <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
             {t('auth.chooseLanguage')}
           </Text>
         </View>
@@ -67,11 +76,11 @@ export default function LanguageWelcomeScreen() {
                 style={[styles.langCard, active && styles.langCardActive]}
               >
                 <View style={{ flex: 1 }}>
-                  <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{item.label}</Text>
-                  <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>{item.sub}</Text>
+                  <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>{item.label}</Text>
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>{item.sub}</Text>
                 </View>
                 <View style={[styles.radio, active && styles.radioActive]}>
-                  {active && <AppIcon name="check" size={16} color={COLORS.onPrimary} />}
+                  {active && <AppIcon name="check" size={16} color={colors.onPrimary} />}
                 </View>
               </Pressable>
             );
@@ -85,7 +94,7 @@ export default function LanguageWelcomeScreen() {
             variant="secondary"
             onPress={() => void onSignIn()}
           />
-          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, textAlign: 'center' }]}>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
             {t('auth.guestNote')}
           </Text>
         </View>
@@ -94,53 +103,54 @@ export default function LanguageWelcomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    flexGrow: 1,
-    padding: SPACING.page,
-    gap: 24,
-  },
-  hero: {
-    alignItems: 'center',
-    gap: 10,
-    paddingTop: 20,
-  },
-  heroCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: COLORS.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  langCard: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.default,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
-    padding: SPACING.lg,
-  },
-  langCardActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryContainer,
-  },
-  radio: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primary,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      flexGrow: 1,
+      padding: SPACING.page,
+      gap: 24,
+    },
+    hero: {
+      alignItems: 'center',
+      gap: 10,
+      paddingTop: 20,
+    },
+    heroCircle: {
+      width: 96,
+      height: 96,
+      borderRadius: 48,
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 8,
+    },
+    langCard: {
+      minHeight: 72,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.default,
+      borderWidth: 2,
+      borderColor: colors.outline,
+      padding: SPACING.lg,
+    },
+    langCardActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryContainer,
+    },
+    radio: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: colors.outline,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primary,
+    },
+  });

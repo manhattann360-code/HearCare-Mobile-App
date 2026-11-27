@@ -13,11 +13,20 @@ import { Button } from '@/components/Button';
 import { Card, Chip } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
 import { ErrorState, SkeletonList } from '@/components/StateViews';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function FindServiceScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const filters = useBookingStore((s) => s.filters);
   const setFilters = useBookingStore((s) => s.setFilters);
@@ -38,7 +47,7 @@ export default function FindServiceScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={t('find.serviceTitle')} step={2} totalSteps={3} />
       <ScrollView contentContainerStyle={styles.body}>
         {!!filters.regionName && (
@@ -52,8 +61,8 @@ export default function FindServiceScreen() {
         )}
 
         <Card soft style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-          <AppIcon name="tips_and_updates" size={22} color={COLORS.primary} />
-          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onPrimaryContainer, flex: 1 }]}>
+          <AppIcon name="tips_and_updates" size={22} color={colors.primary} />
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onPrimaryContainer, flex: 1 }]}>
             {t('find.notSureTip')}
           </Text>
         </Card>
@@ -78,16 +87,16 @@ export default function FindServiceScreen() {
                   style={[styles.card, selected && styles.cardSelected]}
                 >
                   <View style={styles.iconBox}>
-                    <AppIcon name={s.icon || 'hearing'} size={24} color={COLORS.primary} />
+                    <AppIcon name={s.icon || 'hearing'} size={24} color={colors.primary} />
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{s.name}</Text>
-                    <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                    <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>{s.name}</Text>
+                    <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                       {s.description}
                     </Text>
                   </View>
                   <View style={[styles.radio, selected && styles.radioSelected]}>
-                    {selected && <AppIcon name="check" size={16} color={COLORS.onPrimary} />}
+                    {selected && <AppIcon name="check" size={16} color={colors.onPrimary} />}
                   </View>
                 </Pressable>
               );
@@ -103,53 +112,54 @@ export default function FindServiceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 16,
-    paddingBottom: 24,
-  },
-  card: {
-    minHeight: 78,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.outline,
-    borderRadius: RADIUS.default,
-    padding: SPACING.lg,
-  },
-  cardSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryContainer,
-  },
-  iconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radio: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primary,
-  },
-  footer: {
-    padding: SPACING.page,
-    backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 16,
+      paddingBottom: 24,
+    },
+    card: {
+      minHeight: 78,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+    },
+    cardSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryContainer,
+    },
+    iconBox: {
+      width: 48,
+      height: 48,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radio: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: colors.outline,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primary,
+    },
+    footer: {
+      padding: SPACING.page,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+    },
+  });

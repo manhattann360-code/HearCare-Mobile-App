@@ -9,12 +9,20 @@ import { TopBar } from '@/components/TopBar';
 import { Input } from '@/components/Input';
 import { Button } from '@/components/Button';
 import { AppIcon } from '@/components/AppIcon';
-import { COLORS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function PhoneEntryScreen() {
   const router = useRouter();
   const { redirectTo } = useLocalSearchParams<{ redirectTo?: string }>();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [phone, setPhone] = useState('');
   const [consent, setConsent] = useState(true);
   const [error, setError] = useState('');
@@ -52,21 +60,21 @@ export default function PhoneEntryScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <View style={{ gap: 8 }}>
-            <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground }]}>
+            <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground }]}>
               {t('auth.phoneTitle')}
             </Text>
-            <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurfaceVariant }]}>
+            <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurfaceVariant }]}>
               {t('auth.phoneHelp')}
             </Text>
           </View>
 
           <Input
-            leftPrefix="🇹🇿 +255"
+            leftPrefix="TZ +255"
             placeholder={t('auth.phonePlaceholder')}
             keyboardType="phone-pad"
             autoFocus
@@ -85,9 +93,9 @@ export default function PhoneEntryScreen() {
             style={styles.consentRow}
           >
             <View style={[styles.checkBox, consent && styles.checkBoxOn]}>
-              {consent && <AppIcon name="check" size={18} color={COLORS.onPrimary} />}
+              {consent && <AppIcon name="check" size={18} color={colors.onPrimary} />}
             </View>
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, flex: 1 }]}>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1 }]}>
               {t('auth.consent')}
             </Text>
           </Pressable>
@@ -95,8 +103,8 @@ export default function PhoneEntryScreen() {
           <Button label={t('auth.sendCode')} loading={loading} onPress={onSend} />
 
           <View style={styles.privacyRow}>
-            <AppIcon name="lock" size={18} color={COLORS.onSurfaceVariant} />
-            <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+            <AppIcon name="lock" size={18} color={colors.onSurfaceVariant} />
+            <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
               {t('auth.privacyNote')}
             </Text>
           </View>
@@ -106,35 +114,36 @@ export default function PhoneEntryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 20,
-  },
-  consentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: SPACING.tapMin,
-  },
-  checkBox: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkBoxOn: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primary,
-  },
-  privacyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 20,
+    },
+    consentRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      minHeight: SPACING.tapMin,
+    },
+    checkBox: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      borderWidth: 2,
+      borderColor: colors.outline,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkBoxOn: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primary,
+    },
+    privacyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+  });

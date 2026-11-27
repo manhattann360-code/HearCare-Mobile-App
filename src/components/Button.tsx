@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -8,7 +9,14 @@ import {
   type ViewStyle,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 import { AppIcon } from './AppIcon';
 
 type Variant = 'primary' | 'secondary' | 'outline' | 'dangerOutline' | 'ghost';
@@ -36,24 +44,28 @@ export function Button({
   style,
   accessibilityHint,
 }: ButtonProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const isDisabled = disabled || loading;
 
   const handlePress = () => {
     if (isDisabled || !onPress) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (Platform.OS !== 'web') {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
     onPress();
   };
 
   const textColor =
     variant === 'primary'
-      ? COLORS.onPrimary
+      ? colors.onPrimary
       : variant === 'secondary'
-        ? COLORS.onPrimaryContainer
+        ? colors.onPrimaryContainer
         : variant === 'dangerOutline'
-          ? COLORS.error
+          ? colors.error
           : variant === 'ghost'
-            ? COLORS.primary
-            : COLORS.onSurface;
+            ? colors.primary
+            : colors.onSurface;
 
   return (
     <Pressable
@@ -88,45 +100,46 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
-  base: {
-    minHeight: SPACING.tapMin,
-    borderRadius: RADIUS.default,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  primary: {
-    backgroundColor: COLORS.primary,
-  },
-  secondary: {
-    backgroundColor: COLORS.primaryContainer,
-  },
-  outline: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
-  },
-  dangerOutline: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 2,
-    borderColor: COLORS.error,
-  },
-  ghost: {
-    backgroundColor: 'transparent',
-  },
-  pressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.99 }],
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    base: {
+      minHeight: SPACING.tapMin,
+      borderRadius: RADIUS.default,
+      paddingHorizontal: SPACING.lg,
+      paddingVertical: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    primary: {
+      backgroundColor: colors.primary,
+    },
+    secondary: {
+      backgroundColor: colors.primaryContainer,
+    },
+    outline: {
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.outline,
+    },
+    dangerOutline: {
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.error,
+    },
+    ghost: {
+      backgroundColor: 'transparent',
+    },
+    pressed: {
+      opacity: 0.88,
+      transform: [{ scale: 0.99 }],
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+  });

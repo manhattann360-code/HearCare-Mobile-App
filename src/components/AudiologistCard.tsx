@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 import type { AudiologistSummary } from '@/api/types';
 import { Avatar } from './StateViews';
 import { AppIcon } from './AppIcon';
@@ -25,10 +31,11 @@ export function ContactSheet({
   whatsapp?: string;
 }) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   return (
     <BottomSheet visible={visible} onClose={onClose} title={clinicName}>
       {!!phone && (
-        <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.primary }]}>{phone}</Text>
+        <Text style={[TYPOGRAPHY.headlineSm, { color: colors.primary }]}>{phone}</Text>
       )}
       {!!phone && (
         <Button
@@ -68,18 +75,21 @@ export function AudiologistCard({
   onCall: () => void;
 }) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Card style={{ gap: 14 }}>
       <Pressable onPress={onOpenProfile} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <Avatar uri={item.photoUrl} initials={item.initials} size={60} />
         <View style={{ flex: 1, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface, flex: 1 }]}>{item.name}</Text>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>{item.name}</Text>
             <Pill label={t('common.verified')} tone="blue" icon="verified" />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <AppIcon name="local_hospital" size={18} color={COLORS.primary} />
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, flex: 1 }]}>
+            <AppIcon name="local_hospital" size={18} color={colors.primary} />
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, flex: 1 }]}>
               {item.clinic.name} · {t('common.yearsExp', { count: item.yearsExperience })}
             </Text>
           </View>
@@ -118,30 +128,31 @@ export function AudiologistCard({
           onPress={onCall}
           accessibilityRole="button"
           accessibilityLabel={`Call ${item.clinic.name}`}
-          style={({ pressed }) => [styles.callBtn, pressed && { backgroundColor: COLORS.surfaceVariant }]}
+          style={({ pressed }) => [styles.callBtn, pressed && { backgroundColor: colors.surfaceVariant }]}
         >
-          <AppIcon name="call" size={22} color={COLORS.onSurface} />
+          <AppIcon name="call" size={22} color={colors.onSurface} />
         </Pressable>
       </View>
     </Card>
   );
 }
 
-const styles = StyleSheet.create({
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingTop: 4,
-  },
-  callBtn: {
-    width: SPACING.tapMin,
-    height: SPACING.tapMin,
-    borderRadius: RADIUS.default,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    footer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingTop: 4,
+    },
+    callBtn: {
+      width: SPACING.tapMin,
+      height: SPACING.tapMin,
+      borderRadius: RADIUS.default,
+      borderWidth: 2,
+      borderColor: colors.outline,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });

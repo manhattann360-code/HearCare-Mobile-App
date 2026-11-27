@@ -12,11 +12,20 @@ import { Input } from '@/components/Input';
 import { Button } from '@/components/Button';
 import { AppIcon } from '@/components/AppIcon';
 import { ErrorState, SkeletonList } from '@/components/StateViews';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function FindLocationScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const filters = useBookingStore((s) => s.filters);
   const setFilters = useBookingStore((s) => s.setFilters);
   const [search, setSearch] = useState('');
@@ -42,7 +51,7 @@ export default function FindLocationScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={t('find.locationTitle')} step={1} totalSteps={3} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Input
@@ -74,16 +83,16 @@ export default function FindLocationScreen() {
                   <AppIcon
                     name="location_on"
                     size={22}
-                    color={selected ? COLORS.primary : COLORS.onSurfaceVariant}
+                    color={selected ? colors.primary : colors.onSurfaceVariant}
                   />
                   <View style={{ flex: 1 }}>
-                    <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{r.name}</Text>
-                    <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                    <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>{r.name}</Text>
+                    <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                       {t('find.audiologistCount', { count: r.audiologistCount })}
                     </Text>
                   </View>
                   <View style={[styles.radio, selected && styles.radioSelected]}>
-                    {selected && <AppIcon name="check" size={16} color={COLORS.onPrimary} />}
+                    {selected && <AppIcon name="check" size={16} color={colors.onPrimary} />}
                   </View>
                 </Pressable>
               );
@@ -99,46 +108,47 @@ export default function FindLocationScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 16,
-    paddingBottom: 24,
-  },
-  row: {
-    minHeight: 70,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.outline,
-    borderRadius: RADIUS.default,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: 12,
-  },
-  rowSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryContainer,
-  },
-  radio: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primary,
-  },
-  footer: {
-    padding: SPACING.page,
-    backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 16,
+      paddingBottom: 24,
+    },
+    row: {
+      minHeight: 70,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      paddingHorizontal: SPACING.lg,
+      paddingVertical: 12,
+    },
+    rowSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryContainer,
+    },
+    radio: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      borderWidth: 2,
+      borderColor: colors.outline,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primary,
+    },
+    footer: {
+      padding: SPACING.page,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+    },
+  });

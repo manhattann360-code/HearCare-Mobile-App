@@ -10,11 +10,20 @@ import { addAppointmentToCalendar } from '@/utils/reminders';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function BookingSuccessScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const user = useAuthStore((s) => s.user);
   const appt = useBookingStore((s) => s.draft.lastConfirmed);
@@ -22,36 +31,36 @@ export default function BookingSuccessScreen() {
 
   if (!appt) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background, justifyContent: 'center', padding: 24 }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background, justifyContent: 'center', padding: 24 }}>
         <Button label={t('booking.backHome')} onPress={() => router.replace('/(tabs)')} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={{ gap: 16 }}>
           <Card style={styles.greenCard}>
             <View style={styles.checkCircle}>
-              <AppIcon name="check_circle" size={44} color={COLORS.onPrimary} />
+              <AppIcon name="check_circle" size={44} color={colors.onPrimary} />
             </View>
-            <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onSurface, textAlign: 'center' }]}>
+            <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onSurface, textAlign: 'center' }]}>
               {t('booking.confirmedTitle')}
             </Text>
             <View style={{ alignItems: 'center', gap: 4 }}>
-              <Text style={[TYPOGRAPHY.headlineMd, { color: COLORS.onSuccessContainer }]}>
+              <Text style={[TYPOGRAPHY.headlineMd, { color: colors.onSuccessContainer }]}>
                 {formatWeekdayTime(appt.startAt, lang)}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>
+              <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface }]}>
                 {formatLongDate(appt.startAt, lang)} (EAT)
               </Text>
             </View>
             <View style={styles.audDivider}>
-              <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface, textAlign: 'center' }]}>
+              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, textAlign: 'center' }]}>
                 {appt.audiologist.name}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSuccessContainer, textAlign: 'center' }]}>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSuccessContainer, textAlign: 'center' }]}>
                 {appt.clinic.name}
                 {appt.clinic.region ? ` · ${appt.clinic.region}` : ''}
               </Text>
@@ -59,8 +68,8 @@ export default function BookingSuccessScreen() {
           </Card>
 
           <View style={styles.reminderBanner}>
-            <AppIcon name="notifications_active" size={22} color={COLORS.onSuccessContainer} />
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSuccessContainer, flex: 1 }]}>
+            <AppIcon name="notifications_active" size={22} color={colors.onSuccessContainer} />
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSuccessContainer, flex: 1 }]}>
               {t('booking.reminderSet')}
             </Text>
           </View>
@@ -98,7 +107,7 @@ export default function BookingSuccessScreen() {
             onPress={() => router.replace('/(tabs)')}
           />
           {!!user?.phone && (
-            <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant, textAlign: 'center' }]}>
+            <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
               {t('booking.smsSent', { phone: user.phone })}
             </Text>
           )}
@@ -108,44 +117,45 @@ export default function BookingSuccessScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    flexGrow: 1,
-    padding: SPACING.page,
-    paddingVertical: 24,
-    justifyContent: 'space-between',
-    gap: 24,
-  },
-  greenCard: {
-    backgroundColor: COLORS.successContainer,
-    borderColor: COLORS.successContainerStrong,
-    alignItems: 'center',
-    gap: 14,
-    paddingVertical: 24,
-  },
-  checkCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.success,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  audDivider: {
-    width: '100%',
-    borderTopWidth: 1,
-    borderTopColor: COLORS.successContainerStrong,
-    paddingTop: 14,
-    gap: 2,
-  },
-  reminderBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: COLORS.successContainer,
-    borderWidth: 1,
-    borderColor: COLORS.successContainerStrong,
-    borderRadius: RADIUS.default,
-    padding: SPACING.md,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      flexGrow: 1,
+      padding: SPACING.page,
+      paddingVertical: 24,
+      justifyContent: 'space-between',
+      gap: 24,
+    },
+    greenCard: {
+      backgroundColor: colors.successContainer,
+      borderColor: colors.successContainerStrong,
+      alignItems: 'center',
+      gap: 14,
+      paddingVertical: 24,
+    },
+    checkCircle: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
+      backgroundColor: colors.success,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    audDivider: {
+      width: '100%',
+      borderTopWidth: 1,
+      borderTopColor: colors.successContainerStrong,
+      paddingTop: 14,
+      gap: 2,
+    },
+    reminderBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.successContainer,
+      borderWidth: 1,
+      borderColor: colors.successContainerStrong,
+      borderRadius: RADIUS.default,
+      padding: SPACING.md,
+    },
+  });

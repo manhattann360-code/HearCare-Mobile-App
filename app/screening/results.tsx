@@ -7,12 +7,21 @@ import { TopBar } from '@/components/TopBar';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 import { useBookingStore } from '@/store/useBookingStore';
 
 export default function ScreeningResultsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const params = useLocalSearchParams<{ resultData?: string }>();
   const setFilters = useBookingStore((s) => s.setFilters);
 
@@ -29,16 +38,14 @@ export default function ScreeningResultsScreen() {
   const totalScore = resultData.totalScore ?? 0;
   const maxScore = resultData.maxScore ?? 40;
   const recommendations: string[] = resultData.recommendations ?? [];
-  const hasRedFlags = !!resultData.hasRedFlags;
 
   const handleBookAudiologist = () => {
-    // Set note or filter in booking store so user is oriented
     setFilters({ serviceName: 'Hearing assessment' });
     router.push('/(tabs)/doctors');
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={t('screening.resultsTitle')} />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Result Hero Banner */}
@@ -51,32 +58,32 @@ export default function ScreeningResultsScreen() {
           <View
             style={[
               styles.iconCircle,
-              { backgroundColor: isPass ? '#E8F5E9' : '#FFF3E0' },
+              { backgroundColor: isPass ? colors.successContainerStrong : colors.warningContainerStrong },
             ]}
           >
             <AppIcon
               name={isPass ? 'check_circle' : 'warning'}
               size={40}
-              color={isPass ? '#2E7D32' : '#E65100'}
+              color={isPass ? colors.onSuccessContainer : colors.onWarningContainer}
             />
           </View>
 
           <Text
             style={[
               TYPOGRAPHY.headlineMd,
-              { color: isPass ? '#2E7D32' : '#E65100', textAlign: 'center' },
+              { color: isPass ? colors.onSuccessContainer : colors.onWarningContainer, textAlign: 'center' },
             ]}
           >
             {isPass ? t('screening.passTitle') : t('screening.referTitle')}
           </Text>
 
-          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, textAlign: 'center' }]}>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
             {isPass ? t('screening.passDesc') : t('screening.referDesc')}
           </Text>
 
           {/* Score Badge */}
           <View style={styles.scorePill}>
-            <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onPrimaryContainer }]}>
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
               {t('screening.scoreLabel', { score: totalScore, max: maxScore })}
             </Text>
           </View>
@@ -85,8 +92,8 @@ export default function ScreeningResultsScreen() {
         {/* Clinical Disclaimer Reminder */}
         <Card soft style={styles.disclaimerBox}>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-            <AppIcon name="info" size={20} color={COLORS.primary} />
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, flex: 1, lineHeight: 18, fontSize: 13 }]}>
+            <AppIcon name="info" size={20} color={colors.primary} />
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1, lineHeight: 18, fontSize: 13 }]}>
               {t('screening.disclaimerNotice')}
             </Text>
           </View>
@@ -95,13 +102,13 @@ export default function ScreeningResultsScreen() {
         {/* Recommendations */}
         {recommendations.length > 0 && (
           <Card style={{ gap: 12 }}>
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
               {t('screening.recommendationsTitle')}
             </Text>
             {recommendations.map((rec, index) => (
               <View key={index} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
                 <View style={styles.bulletDot} />
-                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, flex: 1 }]}>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, flex: 1 }]}>
                   {rec}
                 </Text>
               </View>
@@ -137,50 +144,51 @@ export default function ScreeningResultsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
-  heroCard: {
-    alignItems: 'center',
-    gap: 12,
-    padding: SPACING.xl,
-    borderWidth: 2,
-  },
-  passBorder: {
-    borderColor: '#81C784',
-    backgroundColor: '#F1F8E9',
-  },
-  referBorder: {
-    borderColor: '#FFB74D',
-    backgroundColor: '#FFF8E1',
-  },
-  iconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scorePill: {
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceVariant,
-    marginTop: 4,
-  },
-  disclaimerBox: {
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.primary,
-  },
-  bulletDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.primary,
-    marginTop: 8,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      padding: SPACING.lg,
+      gap: SPACING.md,
+    },
+    heroCard: {
+      alignItems: 'center',
+      gap: 12,
+      padding: SPACING.xl,
+      borderWidth: 2,
+    },
+    passBorder: {
+      borderColor: colors.successContainerStrong,
+      backgroundColor: colors.successContainer,
+    },
+    referBorder: {
+      borderColor: colors.warning,
+      backgroundColor: colors.warningContainer,
+    },
+    iconCircle: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    scorePill: {
+      backgroundColor: colors.surface,
+      paddingHorizontal: 16,
+      paddingVertical: 6,
+      borderRadius: RADIUS.full,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      marginTop: 4,
+    },
+    disclaimerBox: {
+      borderLeftWidth: 4,
+      borderLeftColor: colors.primary,
+    },
+    bulletDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.primary,
+      marginTop: 8,
+    },
+  });

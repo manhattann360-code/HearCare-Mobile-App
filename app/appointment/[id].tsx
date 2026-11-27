@@ -16,13 +16,22 @@ import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { BottomSheet } from '@/components/BottomSheet';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function AppointmentDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const startBooking = useBookingStore((s) => s.startBooking);
 
@@ -80,7 +89,7 @@ export default function AppointmentDetailsScreen() {
         }`;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={t('bookings.detailsTitle')} />
 
       {detail.isLoading ? (
@@ -96,8 +105,8 @@ export default function AppointmentDetailsScreen() {
           {/* Status Banner */}
           <Card
             style={{
-              backgroundColor: a.status === 'confirmed' ? COLORS.successContainer : COLORS.surfaceVariant,
-              borderColor: a.status === 'confirmed' ? COLORS.successContainerStrong : COLORS.outline,
+              backgroundColor: a.status === 'confirmed' ? colors.successContainer : colors.surfaceVariant,
+              borderColor: a.status === 'confirmed' ? colors.successContainerStrong : colors.outline,
               gap: 4,
             }}
           >
@@ -105,12 +114,12 @@ export default function AppointmentDetailsScreen() {
               <AppIcon
                 name={a.status === 'confirmed' ? 'check_circle' : 'info'}
                 size={20}
-                color={a.status === 'confirmed' ? COLORS.success : COLORS.onSurfaceVariant}
+                color={a.status === 'confirmed' ? colors.success : colors.onSurfaceVariant}
               />
               <Text
                 style={[
                   TYPOGRAPHY.labelMd,
-                  { color: a.status === 'confirmed' ? COLORS.onSuccessContainer : COLORS.onSurfaceVariant },
+                  { color: a.status === 'confirmed' ? colors.onSuccessContainer : colors.onSurfaceVariant },
                 ]}
               >
                 {a.status === 'confirmed'
@@ -122,7 +131,7 @@ export default function AppointmentDetailsScreen() {
                       : t('bookings.statusCancelled')}
               </Text>
             </View>
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
               {formatLongDate(a.startAt, lang)} · {formatEatTime(a.startAt)}
             </Text>
           </Card>
@@ -135,10 +144,10 @@ export default function AppointmentDetailsScreen() {
             >
               <Avatar uri={a.audiologist.photoUrl} initials={a.audiologist.initials} size={56} />
               <View style={{ flex: 1 }}>
-                <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+                <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                   {a.audiologist.name}
                 </Text>
-                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                   {a.clinic.name}
                 </Text>
               </View>
@@ -150,7 +159,7 @@ export default function AppointmentDetailsScreen() {
                 accessibilityLabel={t('find.callClinic')}
                 style={styles.callIconBtn}
               >
-                <AppIcon name="call" size={22} color={COLORS.onPrimaryContainer} />
+                <AppIcon name="call" size={22} color={colors.onPrimaryContainer} />
               </Pressable>
             )}
           </Card>
@@ -158,39 +167,39 @@ export default function AppointmentDetailsScreen() {
           {/* Details Card */}
           <Card style={{ gap: 0, paddingVertical: 8 }}>
             <View style={styles.row}>
-              <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+              <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                 {t('booking.service')}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>{a.service.name}</Text>
+              <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface }]}>{a.service.name}</Text>
             </View>
             <View style={[styles.row, styles.divTop]}>
-              <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+              <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                 {t('booking.bookedFor')}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>{whoLabel}</Text>
+              <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface }]}>{whoLabel}</Text>
             </View>
             <View style={[styles.row, styles.divTop]}>
-              <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+              <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                 {t('find.clinic')}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>
+              <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface }]}>
                 {[a.clinic.addressLine, a.clinic.district, a.clinic.region].filter(Boolean).join(', ') || a.clinic.name}
               </Text>
             </View>
             {!!a.note && (
               <View style={[styles.row, styles.divTop]}>
-                <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                   {t('bookings.notes')}
                 </Text>
-                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface }]}>{a.note}</Text>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>{a.note}</Text>
               </View>
             )}
           </Card>
 
           {a.remindersEnabled && a.status === 'confirmed' && (
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <AppIcon name="notifications_active" size={22} color={COLORS.primary} />
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, flex: 1 }]}>
+              <AppIcon name="notifications_active" size={22} color={colors.primary} />
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1 }]}>
                 {t('bookings.remindersOn')}
               </Text>
             </Card>
@@ -199,14 +208,14 @@ export default function AppointmentDetailsScreen() {
           {/* What to bring */}
           {a.status === 'confirmed' && (
             <Card style={{ gap: 10 }}>
-              <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                 {t('bookings.whatToBring')}
               </Text>
               {[t('bookings.bringReports'), t('bookings.bringNhif'), t('bookings.bringMeds')].map(
                 (item) => (
                   <View key={item} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <AppIcon name="check_box" size={20} color={COLORS.primary} />
-                    <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface }]}>{item}</Text>
+                    <AppIcon name="check_box" size={20} color={colors.primary} />
+                    <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>{item}</Text>
                   </View>
                 ),
               )}
@@ -239,7 +248,7 @@ export default function AppointmentDetailsScreen() {
             )}
             {a.status === 'confirmed' && a.canCancel && (
               <Pressable onPress={() => setCancelOpen(true)} style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}>
-                <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.error }]}>
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.error }]}>
                   {t('bookings.cancelAppointment')}
                 </Text>
               </Pressable>
@@ -263,19 +272,19 @@ export default function AppointmentDetailsScreen() {
                 onPress={() => setReasonIdx(i)}
                 style={[styles.reasonRow, active && styles.reasonRowActive]}
               >
-                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, flex: 1 }]}>{r}</Text>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1 }]}>{r}</Text>
                 <View style={[styles.radio, active && styles.radioOn]}>
-                  {active && <AppIcon name="check" size={14} color={COLORS.onPrimary} />}
+                  {active && <AppIcon name="check" size={14} color={colors.onPrimary} />}
                 </View>
               </Pressable>
             );
           })}
         </View>
-        <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+        <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
           {t('booking.cancelPolicy')}
         </Text>
         {!!cancelError && (
-          <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.error }]}>{cancelError}</Text>
+          <Text style={[TYPOGRAPHY.labelMd, { color: colors.error }]}>{cancelError}</Text>
         )}
         <Button
           label={t('bookings.confirmCancel')}
@@ -293,54 +302,55 @@ export default function AppointmentDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 16,
-    paddingBottom: 36,
-  },
-  callIconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  row: {
-    paddingVertical: 12,
-    gap: 2,
-  },
-  divTop: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-  },
-  reasonRow: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.default,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    backgroundColor: COLORS.surface,
-  },
-  reasonRowActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryContainer,
-  },
-  radio: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOn: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primary,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 16,
+      paddingBottom: 36,
+    },
+    callIconBtn: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    row: {
+      paddingVertical: 12,
+      gap: 2,
+    },
+    divTop: {
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+    },
+    reasonRow: {
+      minHeight: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 14,
+      borderRadius: RADIUS.default,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      backgroundColor: colors.surface,
+    },
+    reasonRowActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryContainer,
+    },
+    radio: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: colors.outline,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioOn: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primary,
+    },
+  });

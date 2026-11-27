@@ -9,7 +9,14 @@ import {
   Text,
   View,
 } from 'react-native';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 import { AppIcon } from './AppIcon';
 
 export function BottomSheet({
@@ -25,6 +32,9 @@ export function BottomSheet({
   right?: ReactNode;
   children: ReactNode;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
@@ -36,7 +46,7 @@ export function BottomSheet({
           <View style={styles.handle} />
           {(title || right) && (
             <View style={styles.header}>
-              <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onSurface, flex: 1 }]}>
+              <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onSurface, flex: 1 }]}>
                 {title}
               </Text>
               {right}
@@ -46,7 +56,7 @@ export function BottomSheet({
                 accessibilityLabel="Close"
                 style={styles.closeBtn}
               >
-                <AppIcon name="close" size={22} color={COLORS.onSurface} />
+                <AppIcon name="close" size={22} color={colors.onSurface} />
               </Pressable>
             </View>
           )}
@@ -63,49 +73,54 @@ export function BottomSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-  },
-  sheet: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    maxHeight: '88%',
-    paddingBottom: 24,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 44,
-    height: 5,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.outline,
-    marginTop: 10,
-    marginBottom: 6,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.outlineVariant,
-  },
-  closeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  body: {
-    padding: SPACING.lg,
-    gap: 16,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    overlay: {
+      flex: 1,
+      justifyContent: 'flex-end',
+    },
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: colors.backdrop,
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: RADIUS.xl,
+      borderTopRightRadius: RADIUS.xl,
+      borderTopWidth: 1,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: colors.outlineVariant,
+      maxHeight: '88%',
+      paddingBottom: 24,
+    },
+    handle: {
+      alignSelf: 'center',
+      width: 44,
+      height: 5,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.outline,
+      marginTop: 10,
+      marginBottom: 6,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: SPACING.lg,
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.outlineVariant,
+    },
+    closeBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    body: {
+      padding: SPACING.lg,
+      gap: 16,
+    },
+  });

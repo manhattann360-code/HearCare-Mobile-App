@@ -14,6 +14,9 @@ if (!i18n.isInitialized) {
     fallbackLng: 'en',
     interpolation: { escapeValue: false },
   });
+} else {
+  i18n.addResourceBundle('en', 'translation', en, true, true);
+  i18n.addResourceBundle('sw', 'translation', sw, true, true);
 }
 
 export default i18n;

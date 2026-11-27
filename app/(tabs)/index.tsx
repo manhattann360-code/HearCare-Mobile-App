@@ -5,23 +5,58 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
-import type { AppConfig, AppNotification, Appointment, ArticleSummary } from '@/api/types';
+import type {
+  AppConfig,
+  AppNotification,
+  Appointment,
+  ArticleSummary,
+  Lang,
+  Region,
+} from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
-import { eatDateStr, formatEatTime, formatShortChipDate, openDirections, openWhatsApp } from '@/utils/time';
+import { useBookingStore } from '@/store/useBookingStore';
+import {
+  eatDateStr,
+  formatEatTime,
+  formatShortChipDate,
+  openDirections,
+  openWhatsApp,
+} from '@/utils/time';
 import { HearCareLogo } from '@/components/HearCareLogo';
 import { AppIcon } from '@/components/AppIcon';
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
-import { CARD_SHADOW, COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
+
+const HERO_IMAGE = require('../../assets/hero-screening.png');
+
+const FALLBACK_REGIONS: { id: string; name: string; slug: string }[] = [
+  { id: '', name: 'Dar es Salaam', slug: 'dar-es-salaam' },
+  { id: '', name: 'Arusha', slug: 'arusha' },
+  { id: '', name: 'Dodoma', slug: 'dodoma' },
+  { id: '', name: 'Mwanza', slug: 'mwanza' },
+  { id: '', name: 'Kilimanjaro – Moshi', slug: 'kilimanjaro-moshi' },
+  { id: '', name: 'Zanzibar', slug: 'zanzibar' },
+];
 
 export default function HomeDashboardScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors, isDark, cardShadow, toggleTheme } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
   const lang = useAuthStore((s) => s.language);
+  const setLanguage = useAuthStore((s) => s.setLanguage);
   const tipDismissedDay = useAuthStore((s) => s.tipDismissedDay);
   const dismissTipToday = useAuthStore((s) => s.dismissTipToday);
+  const setFilters = useBookingStore((s) => s.setFilters);
   const todayKey = eatDateStr(new Date());
 
   const upcoming = useQuery({
@@ -41,6 +76,11 @@ export default function HomeDashboardScreen() {
     queryFn: () => api.get<AppConfig>('/config'),
   });
 
+  const regionsQuery = useQuery({
+    queryKey: ['regions'],
+    queryFn: () => api.get<Region[]>('/regions'),
+  });
+
   const tip = useQuery({
     queryKey: ['tip-today', lang],
     queryFn: () => api.get<{ text: string; articleSlug: string | null }>('/tips/today'),
@@ -48,40 +88,43 @@ export default function HomeDashboardScreen() {
 
   const featured = useQuery({
     queryKey: ['articles', 'featured', lang],
-    queryFn: async () => (await api.list<ArticleSummary>('/articles', { featured: 'true', limit: 1 })).data[0] ?? null,
+    queryFn: async () =>
+      (await api.list<ArticleSummary>('/articles', { featured: 'true', limit: 1 })).data[0] ?? null,
   });
 
   const nextAppt = upcoming.data?.[0] ?? null;
   const unreadCount = notifs.data?.meta?.unread ?? 0;
   const firstName = user?.name?.trim().split(' ')[0];
 
+  const regionPills = (regionsQuery.data?.length ? regionsQuery.data : FALLBACK_REGIONS).slice(
+    0,
+    6,
+  );
+
+  const handleRegionPress = (r: { id: string; name: string }) => {
+    if (r.id) {
+      setFilters({ regionId: r.id, regionName: r.name });
+      router.push('/(tabs)/doctors');
+    } else {
+      router.push('/find/location');
+    }
+  };
+
   const handleTalkToHearCare = () => {
     const phone = cfg.data?.supportWhatsapp || '+255712345678';
     const message =
       lang === 'sw'
-        ? 'Habari HearCare 👋🏽 Nahitaji ushauri kuhusu afya ya masikio na kusikia.'
-        : 'Hello HearCare 👋🏽 I would like some advice about my hearing health.';
+        ? 'Habari HearCare, nahitaji ushauri kuhusu afya ya masikio na kusikia.'
+        : 'Hello HearCare, I would like advice about my hearing health.';
     openWhatsApp(phone, message);
   };
 
-  // 7 Main Quick Access Items requested by user
-  const mainButtons = [
-    {
-      id: 'screen',
-      icon: 'hearing',
-      title: t('home.screenMyHearing'),
-      desc: t('home.screenDesc'),
-      color: COLORS.primary,
-      bg: COLORS.primaryContainer,
-      onPress: () => router.push('/screening'),
-    },
+  const quickAccessItems = [
     {
       id: 'book',
       icon: 'calendar_month',
       title: t('home.bookAudiologist'),
       desc: t('home.bookDesc'),
-      color: '#0284C7',
-      bg: '#E0F2FE',
       onPress: () => router.push('/(tabs)/doctors'),
     },
     {
@@ -89,68 +132,105 @@ export default function HomeDashboardScreen() {
       icon: 'badge',
       title: t('home.myHearingPassport'),
       desc: t('home.passportDesc'),
-      color: '#0D9488',
-      bg: '#CCFBF1',
       onPress: () => router.push('/passport'),
     },
     {
       id: 'aid',
       icon: 'hearing_aid',
       title: t('home.myHearingAid'),
-      desc: 'Care, models & tuning',
-      color: '#7C3AED',
-      bg: '#EDE9FE',
+      desc: t('home.aidDesc'),
       onPress: () => router.push('/learn/topic/hearing-aids'),
     },
     {
       id: 'tinnitus',
       icon: 'graphic_eq',
       title: t('home.tinnitus'),
-      desc: 'Ringing & buzzing support',
-      color: '#EA580C',
-      bg: '#FFEDD5',
+      desc: t('home.tinnitusDesc'),
       onPress: () => router.push('/learn/topic/tinnitus'),
     },
     {
       id: 'dizziness',
       icon: 'cyclone',
       title: t('home.dizzinessBalance'),
-      desc: 'Vestibular & balance care',
-      color: '#2563EB',
-      bg: '#DBEAFE',
+      desc: t('home.dizzinessDesc'),
       onPress: () => router.push('/learn/topic/dizziness-and-balance'),
     },
     {
       id: 'talk',
       icon: 'support_agent',
       title: t('home.talkToHearCare'),
-      desc: 'WhatsApp & consultation',
-      color: '#16A34A',
-      bg: '#DCFCE7',
+      desc: t('home.talkDesc'),
       onPress: handleTalkToHearCare,
     },
   ];
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: COLORS.background }}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        {/* Top Bar */}
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Top App Bar */}
         <View style={styles.topBar}>
           <View style={styles.brandRow}>
             <View style={styles.brandBadge}>
-              <HearCareLogo size={24} />
+              <HearCareLogo size={24} color={colors.primary} />
             </View>
-            <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>HearCare</Text>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onBackground }]}>HearCare</Text>
           </View>
 
           <View style={styles.topActions}>
+            <View
+              style={styles.langSwitch}
+              accessibilityRole="radiogroup"
+              aria-label="Language selection"
+            >
+              {(['en', 'sw'] as Lang[]).map((code) => {
+                const active = lang === code;
+                return (
+                  <Pressable
+                    key={code}
+                    onPress={() => void setLanguage(code)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active }}
+                    style={[styles.langBtn, active && styles.langBtnActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.langText,
+                        { color: active ? colors.onSurface : colors.onSurfaceVariant },
+                      ]}
+                    >
+                      {code.toUpperCase()}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Pressable
+              onPress={() => void toggleTheme(isDark)}
+              accessibilityRole="button"
+              accessibilityLabel={isDark ? t('profile.switchToDay') : t('profile.switchToNight')}
+              style={({ pressed }) => [
+                styles.circleBtn,
+                pressed && { backgroundColor: colors.surfaceVariant },
+              ]}
+            >
+              <AppIcon
+                name={isDark ? 'light_mode' : 'dark_mode'}
+                size={19}
+                color={colors.onSurface}
+              />
+            </Pressable>
+
             <Pressable
               onPress={() => router.push('/notifications')}
               accessibilityRole="button"
               accessibilityLabel="Notifications"
-              style={styles.bellBtn}
+              style={({ pressed }) => [
+                styles.circleBtn,
+                pressed && { backgroundColor: colors.surfaceVariant },
+              ]}
             >
-              <AppIcon name="notifications" size={22} color={COLORS.onSurface} />
+              <AppIcon name="notifications" size={20} color={colors.onSurface} />
               {unreadCount > 0 && <View style={styles.unreadDot} />}
             </Pressable>
 
@@ -158,364 +238,620 @@ export default function HomeDashboardScreen() {
               onPress={() => router.push('/profile')}
               accessibilityRole="button"
               accessibilityLabel="My profile"
-              style={styles.avatarBtn}
+              style={({ pressed }) => [
+                styles.circleBtn,
+                styles.avatarBtn,
+                pressed && { backgroundColor: colors.primaryPressed },
+              ]}
             >
               {user?.initials ? (
-                <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onPrimary }]}>{user.initials}</Text>
+                <Text style={styles.initialsText}>{user.initials}</Text>
               ) : (
-                <AppIcon name="person" size={22} color={COLORS.onPrimary} />
+                <AppIcon name="person" size={20} color={colors.onPrimary} />
               )}
             </Pressable>
           </View>
         </View>
 
-        {/* Greeting Banner */}
-        <View style={{ gap: 4 }}>
-          <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground }]}>
+        {/* Greeting */}
+        <View style={styles.greetingBlock}>
+          <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
+            {t('home.kicker')}
+          </Text>
+          <Text numberOfLines={1} style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground }]}>
             {firstName ? t('home.greeting', { name: firstName }) : t('home.greetingGuest')}
           </Text>
-          <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurfaceVariant }]}>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
             {t('home.subtitle')}
           </Text>
         </View>
 
-        {/* Hero Screening CTA Card */}
-        <Pressable
-          onPress={() => router.push('/screening')}
-          style={({ pressed }) => [
-            styles.heroScreeningCard,
-            CARD_SHADOW,
-            pressed && { transform: [{ scale: 0.99 }] },
-          ]}
-        >
-          <View style={{ flex: 1, gap: 6 }}>
-            <View style={styles.heroPill}>
-              <Text style={styles.heroPillText}>2-MIN CHECK</Text>
-            </View>
-            <Text style={[TYPOGRAPHY.titleMd, { color: '#FFFFFF', fontSize: 18 }]}>
-              {t('home.screenMyHearing')}
-            </Text>
-            <Text style={[TYPOGRAPHY.bodyMd, { color: '#BAE6FD' }]}>
-              {t('home.screenDesc')}
-            </Text>
-          </View>
-          <View style={styles.heroIconBox}>
-            <AppIcon name="hearing" size={32} color={COLORS.primary} />
-          </View>
-        </Pressable>
+        <View style={styles.main}>
+          {/* 1. Primary Hero Card: Screen My Hearing */}
+          <View style={[styles.heroCard, cardShadow]}>
+            <Image source={HERO_IMAGE} style={styles.heroPhoto} resizeMode="cover" />
 
-        {/* Next Appointment Card (if active) */}
-        {nextAppt && (
-          <Card soft style={{ gap: 14 }}>
-            <View style={{ gap: 4 }}>
-              <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
-                {t('home.nextAppointment')}
-              </Text>
-              <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
-                {formatShortChipDate(eatDateStr(nextAppt.startAt), lang)} · {formatEatTime(nextAppt.startAt)}
-              </Text>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onPrimaryContainer }]}>
-                {nextAppt.audiologist.name} · {nextAppt.clinic.name}
-              </Text>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <Button
-                label={t('home.viewDetails')}
-                onPress={() => router.push(`/appointment/${nextAppt.id}`)}
-                style={{ paddingHorizontal: 20 }}
-              />
-              <Pressable
-                onPress={() =>
-                  openDirections({
-                    lat: nextAppt.clinic.lat,
-                    lng: nextAppt.clinic.lng,
-                    query: `${nextAppt.clinic.name} ${nextAppt.clinic.addressLine}`,
-                  })
-                }
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48 }}
-              >
-                <AppIcon name="directions" size={18} color={COLORS.onPrimaryContainer} />
-                <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onPrimaryContainer }]}>
-                  {t('home.getDirections')}
-                </Text>
-              </Pressable>
-            </View>
-          </Card>
-        )}
-
-        {/* Main 7 Buttons List */}
-        <View style={{ gap: 12 }}>
-          <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onBackground }]}>
-            {lang === 'sw' ? 'Huduma za Haraka' : 'Quick Access'}
-          </Text>
-
-          <View style={{ gap: 10 }}>
-            {mainButtons.map((btn) => (
-              <Pressable
-                key={btn.id}
-                onPress={btn.onPress}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.menuCard,
-                  CARD_SHADOW,
-                  pressed && { borderColor: COLORS.primary, transform: [{ scale: 0.99 }] },
-                ]}
-              >
-                <View style={[styles.menuIconBox, { backgroundColor: btn.bg }]}>
-                  <AppIcon name={btn.icon} size={24} color={btn.color} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{btn.title}</Text>
-                  <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, fontSize: 13 }]}>{btn.desc}</Text>
-                </View>
-                <AppIcon name="chevron_right" size={20} color={COLORS.onSurfaceVariant} />
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
-        {/* Find Clinic Near Me 📍 Interactive Banner */}
-        <Pressable
-          onPress={() => router.push('/find/location')}
-          style={({ pressed }) => [
-            styles.clinicBanner,
-            CARD_SHADOW,
-            pressed && { borderColor: COLORS.primary, transform: [{ scale: 0.99 }] },
-          ]}
-        >
-          <View style={styles.clinicIconBox}>
-            <AppIcon name="location_on" size={26} color="#DC2626" />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
-              {t('home.findClinicNearMe')}
-            </Text>
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant, fontSize: 13 }]}>
-              {t('home.clinicNearMeDesc')}
-            </Text>
-          </View>
-          <AppIcon name="chevron_right" size={22} color={COLORS.onSurfaceVariant} />
-        </Pressable>
-
-        {/* Daily Ear-Care Tip */}
-        {tip.data && tipDismissedDay !== todayKey && (
-          <Card style={{ gap: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <AppIcon name="tips_and_updates" size={22} color={COLORS.primary} />
-                <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
-                  {t('home.dailyTip')}
+            <View style={styles.badgeRow}>
+              <View style={styles.statusBadge}>
+                <AppIcon name="schedule" size={16} color={colors.onPrimaryContainer} />
+                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
+                  {t('home.heroBadge')}
                 </Text>
               </View>
-              <Pressable
-                onPress={() => void dismissTipToday(todayKey)}
-                accessibilityRole="button"
-                accessibilityLabel="Dismiss tip"
-                style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <AppIcon name="close" size={20} color={COLORS.onSurfaceVariant} />
-              </Pressable>
             </View>
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
-              {tip.data.text}
-            </Text>
-            <Pressable
-              onPress={() => router.push('/(tabs)/learn')}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40 }}
-            >
-              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>{t('home.readMore')}</Text>
-              <AppIcon name="arrow_forward" size={18} color={COLORS.primary} />
-            </Pressable>
-          </Card>
-        )}
 
-        {/* Featured Guide */}
-        {featured.data && (
-          <View style={{ gap: 12 }}>
-            <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
-              {t('home.featuredGuide')}
-            </Text>
+            <View style={{ gap: 4 }}>
+              <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onSurface }]}>
+                {t('home.screenMyHearing')}
+              </Text>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                {t('home.screenHeroDesc')}
+              </Text>
+            </View>
+
             <Pressable
-              onPress={() => router.push(`/learn/article/${featured.data!.slug}`)}
+              onPress={() => router.push('/screening')}
+              accessibilityRole="button"
               style={({ pressed }) => [
-                styles.featuredCard,
-                CARD_SHADOW,
-                pressed && { borderColor: COLORS.primary },
+                styles.primaryCta,
+                pressed && { backgroundColor: colors.primaryPressed },
               ]}
             >
-              {featured.data.heroImageUrl ? (
-                <Image
-                  source={{ uri: featured.data.heroImageUrl }}
-                  style={styles.featuredImg}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={[styles.featuredImg, styles.featuredFallback]}>
-                  <AppIcon name="menu_book" size={30} color={COLORS.primary} />
-                </View>
-              )}
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
-                  {featured.data.tag.toUpperCase()} · {t('home.minRead', { count: featured.data.readMinutes })}
-                </Text>
-                <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
-                  {featured.data.title}
-                </Text>
-              </View>
+              <AppIcon name="graphic_eq" size={22} color={colors.onPrimary} />
+              <Text style={[TYPOGRAPHY.labelLg, { color: colors.onPrimary }]}>
+                {t('home.startScreeningCta')}
+              </Text>
             </Pressable>
           </View>
-        )}
+
+          {/* 2. Upcoming Appointment (when booked) */}
+          {nextAppt && (
+            <View style={[styles.nextApptCard, cardShadow]}>
+              <View style={styles.nextApptHeader}>
+                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
+                  {t('home.nextAppointment')}
+                </Text>
+                <View style={styles.confirmedPill}>
+                  <AppIcon name="check_circle" size={14} color={colors.onSuccessContainer} />
+                  <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSuccessContainer }]}>
+                    {t('home.confirmed')}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{ gap: 4 }}>
+                <Text style={[TYPOGRAPHY.titleMd, styles.tabularNums, { color: colors.onSurface }]}>
+                  {formatShortChipDate(eatDateStr(nextAppt.startAt), lang)} ·{' '}
+                  {formatEatTime(nextAppt.startAt)} EAT
+                </Text>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onPrimaryContainer }]}>
+                  {nextAppt.audiologist.name} · {nextAppt.clinic.name}
+                </Text>
+              </View>
+
+              <View style={styles.nextApptActions}>
+                <Pressable
+                  onPress={() => router.push(`/appointment/${nextAppt.id}`)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.apptDetailsBtn,
+                    pressed && { backgroundColor: colors.primaryPressed },
+                  ]}
+                >
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimary }]}>
+                    {t('home.viewDetails')}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() =>
+                    openDirections({
+                      lat: nextAppt.clinic.lat,
+                      lng: nextAppt.clinic.lng,
+                      query: `${nextAppt.clinic.name} ${nextAppt.clinic.addressLine}`,
+                    })
+                  }
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.directionsLink,
+                    pressed && { opacity: 0.75 },
+                  ]}
+                >
+                  <AppIcon name="directions" size={18} color={colors.onPrimaryContainer} />
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
+                    {t('home.getDirections')}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+
+          {/* 3. Find a Hearing Clinic Near Me + Region Quick Filters */}
+          <View style={styles.section}>
+            <Pressable
+              onPress={() => router.push('/find/location')}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.interactiveCard,
+                cardShadow,
+                pressed && { borderColor: colors.primary },
+              ]}
+            >
+              <View style={styles.interactiveLeft}>
+                <View style={styles.cardIconBox}>
+                  <AppIcon name="location_on" size={24} color={colors.onPrimaryContainer} />
+                </View>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                    {t('home.findClinicNearMe')}
+                  </Text>
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                    {t('home.clinicNearMeDesc')}
+                  </Text>
+                </View>
+              </View>
+              <AppIcon name="chevron_right" size={22} color={colors.onSurfaceVariant} />
+            </Pressable>
+
+            <View style={styles.regionGrid}>
+              {regionPills.map((r, index) => {
+                const label = r.slug === 'kilimanjaro-moshi' ? 'Moshi' : r.name;
+                return (
+                  <Pressable
+                    key={r.slug || r.name}
+                    onPress={() => handleRegionPress(r)}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.regionPill,
+                      pressed && { borderColor: colors.primary, backgroundColor: colors.primaryContainer },
+                    ]}
+                  >
+                    {index === 0 && (
+                      <AppIcon name="local_hospital" size={18} color={colors.primary} />
+                    )}
+                    <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* 4. Quick Access */}
+          <View style={styles.section}>
+            <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
+              {t('home.quickAccess')}
+            </Text>
+
+            <View style={{ gap: SPACING.md }}>
+              {quickAccessItems.map((item) => (
+                <Pressable
+                  key={item.id}
+                  onPress={item.onPress}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.interactiveCard,
+                    cardShadow,
+                    pressed && { borderColor: colors.primary },
+                  ]}
+                >
+                  <View style={styles.interactiveLeft}>
+                    <View style={styles.cardIconBox}>
+                      <AppIcon name={item.icon} size={24} color={colors.onPrimaryContainer} />
+                    </View>
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                        {item.title}
+                      </Text>
+                      <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                        {item.desc}
+                      </Text>
+                    </View>
+                  </View>
+                  <AppIcon name="chevron_right" size={22} color={colors.onSurfaceVariant} />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          {/* 5. Daily Ear-Care Tip (dismissible per day) */}
+          {tip.data && tipDismissedDay !== todayKey && (
+            <View style={[styles.tipCard, cardShadow]}>
+              <View style={styles.tipHeader}>
+                <View style={styles.tipTitleRow}>
+                  <AppIcon name="tips_and_updates" size={22} color={colors.primary} />
+                  <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                    {t('home.dailyTip')}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => void dismissTipToday(todayKey)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss tip"
+                  style={styles.dismissBtn}
+                >
+                  <AppIcon name="close" size={20} color={colors.onSurfaceVariant} />
+                </Pressable>
+              </View>
+
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                {tip.data.text}
+              </Text>
+
+              <Pressable
+                onPress={() =>
+                  router.push(
+                    tip.data?.articleSlug
+                      ? `/learn/article/${tip.data.articleSlug}`
+                      : '/(tabs)/learn',
+                  )
+                }
+                accessibilityRole="button"
+                style={styles.readMoreLink}
+              >
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                  {t('home.readMore')}
+                </Text>
+                <AppIcon name="arrow_forward" size={18} color={colors.primary} />
+              </Pressable>
+            </View>
+          )}
+
+          {/* 6. Featured Guide */}
+          {featured.data && (
+            <View style={styles.section}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
+                  {t('home.featuredGuide')}
+                </Text>
+                <Pressable
+                  onPress={() => router.push('/(tabs)/learn')}
+                  accessibilityRole="button"
+                  style={styles.seeAllBtn}
+                >
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                    {t('home.seeAll')}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <Pressable
+                onPress={() => router.push(`/learn/article/${featured.data!.slug}`)}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.featuredCard,
+                  cardShadow,
+                  pressed && { borderColor: colors.primary },
+                ]}
+              >
+                {featured.data.heroImageUrl ? (
+                  <Image
+                    source={{ uri: featured.data.heroImageUrl }}
+                    style={styles.featuredImg}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={[styles.featuredImg, styles.featuredFallback]}>
+                    <AppIcon name="menu_book" size={28} color={colors.primary} />
+                  </View>
+                )}
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text
+                    style={[
+                      TYPOGRAPHY.labelSm,
+                      styles.tabularNums,
+                      { color: colors.onPrimaryContainer },
+                    ]}
+                  >
+                    {featured.data.tag.toUpperCase()} ·{' '}
+                    {t('home.minRead', { count: featured.data.readMinutes })}
+                  </Text>
+                  <Text numberOfLines={2} style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                    {featured.data.title}
+                  </Text>
+                  {!!featured.data.summary && (
+                    <Text
+                      numberOfLines={2}
+                      style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}
+                    >
+                      {featured.data.summary}
+                    </Text>
+                  )}
+                </View>
+              </Pressable>
+            </View>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: SPACING.page,
-    paddingTop: 12,
-    paddingBottom: 32,
-    gap: SPACING.lg,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  brandBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primaryContainer,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  bellBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  unreadDot: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: COLORS.error,
-    borderWidth: 2,
-    borderColor: COLORS.surface,
-  },
-  avatarBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroScreeningCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#0F2F4A',
-    borderRadius: RADIUS.lg,
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
-  heroPill: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
-    alignSelf: 'flex-start',
-  },
-  heroPillText: {
-    ...TYPOGRAPHY.labelSm,
-    color: '#BAE6FD',
-    fontSize: 10,
-    letterSpacing: 0.6,
-  },
-  heroIconBox: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  menuCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    paddingVertical: 12,
-    paddingHorizontal: SPACING.md,
-    minHeight: 68,
-  },
-  menuIconBox: {
-    width: 46,
-    height: 46,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  clinicBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    backgroundColor: '#FEF2F2',
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    borderColor: '#FECACA',
-    padding: SPACING.md,
-    minHeight: 72,
-  },
-  clinicIconBox: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: '#FEE2E2',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  featuredCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.default,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    padding: 12,
-  },
-  featuredImg: {
-    width: 96,
-    height: 92,
-    borderRadius: RADIUS.md,
-  },
-  featuredFallback: {
-    backgroundColor: COLORS.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    scrollContent: {
+      paddingBottom: SPACING.xl,
+    },
+    topBar: {
+      paddingHorizontal: SPACING.page,
+      paddingTop: SPACING.lg,
+      paddingBottom: SPACING.sm,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
+    brandRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+    },
+    brandBadge: {
+      width: 40,
+      height: 40,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    topActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    langSwitch: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 3,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.surfaceVariant,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+    },
+    langBtn: {
+      minHeight: 32,
+      paddingHorizontal: 10,
+      borderRadius: RADIUS.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    langBtnActive: {
+      backgroundColor: colors.surface,
+    },
+    langText: {
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    circleBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatarBtn: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    unreadDot: {
+      position: 'absolute',
+      top: 9,
+      right: 9,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.error,
+    },
+    initialsText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.onPrimary,
+    },
+    greetingBlock: {
+      paddingHorizontal: SPACING.page,
+      paddingTop: SPACING.sm,
+      paddingBottom: SPACING.lg,
+      gap: SPACING.xs,
+    },
+    main: {
+      paddingHorizontal: SPACING.page,
+      gap: SPACING.section,
+    },
+    heroCard: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+      gap: SPACING.md,
+    },
+    heroPhoto: {
+      width: '100%',
+      height: 160,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primaryContainer,
+    },
+    badgeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    statusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.xs,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.xs,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.primaryContainer,
+    },
+    primaryCta: {
+      minHeight: SPACING.tapMin,
+      paddingHorizontal: SPACING.xl,
+      borderRadius: RADIUS.default,
+      backgroundColor: colors.primary,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: SPACING.sm,
+      marginTop: SPACING.xs,
+    },
+    nextApptCard: {
+      backgroundColor: colors.primaryContainer,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+      gap: SPACING.md,
+    },
+    nextApptHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
+    confirmedPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.successContainer,
+    },
+    nextApptActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+    },
+    apptDetailsBtn: {
+      minHeight: 48,
+      paddingHorizontal: SPACING.lg,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    directionsLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      minHeight: 48,
+      paddingHorizontal: SPACING.sm,
+    },
+    section: {
+      gap: SPACING.md,
+    },
+    interactiveCard: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.md,
+    },
+    interactiveLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+      flex: 1,
+    },
+    cardIconBox: {
+      width: 48,
+      height: 48,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    regionGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: SPACING.sm,
+    },
+    regionPill: {
+      minHeight: 44,
+      paddingHorizontal: SPACING.lg,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.xs,
+    },
+    tipCard: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+      gap: SPACING.sm,
+    },
+    tipHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
+    tipTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.sm,
+      flex: 1,
+    },
+    dismissBtn: {
+      width: 40,
+      height: 40,
+      marginRight: -8,
+      marginTop: -6,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: RADIUS.full,
+    },
+    readMoreLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      minHeight: 44,
+      alignSelf: 'flex-start',
+    },
+    sectionHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
+    seeAllBtn: {
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: SPACING.xs,
+    },
+    featuredCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.default,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      padding: SPACING.md,
+    },
+    featuredImg: {
+      width: 96,
+      height: 92,
+      borderRadius: RADIUS.md,
+    },
+    featuredFallback: {
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabularNums: {
+      fontVariant: ['tabular-nums'],
+    },
+  });

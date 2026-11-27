@@ -14,12 +14,21 @@ import { Avatar, ErrorState, SkeletonList } from '@/components/StateViews';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function BookDateTimeScreen() {
   const { audiologistId } = useLocalSearchParams<{ audiologistId: string }>();
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const draft = useBookingStore((s) => s.draft);
   const startBooking = useBookingStore((s) => s.startBooking);
@@ -49,7 +58,6 @@ export default function BookDateTimeScreen() {
   const [selectedDate, setSelectedDate] = useState(draft.date || '');
   const [selectedStartAt, setSelectedStartAt] = useState(draft.startAt || '');
 
-  // Pick first date with free slots automatically
   useEffect(() => {
     if (!selectedDate && avail.data?.length) {
       const firstOpen = avail.data.find((d) => d.slots > 0)?.date ?? avail.data[0].date;
@@ -76,7 +84,7 @@ export default function BookDateTimeScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar
         title={isReschedule ? t('booking.rescheduleTitle') : t('booking.title')}
         step={1}
@@ -88,8 +96,8 @@ export default function BookDateTimeScreen() {
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
             <Avatar uri={aud.photoUrl} initials={aud.initials} size={52} />
             <View style={{ flex: 1 }}>
-              <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{aud.name}</Text>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>{aud.name}</Text>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                 {aud.clinic.name} · {aud.clinic.region}
               </Text>
             </View>
@@ -99,12 +107,12 @@ export default function BookDateTimeScreen() {
         {/* Choose a date */}
         <View style={{ gap: 12 }}>
           <View style={styles.sectionHead}>
-            <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+            <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
               {t('booking.chooseDate')}
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <AppIcon name="calendar_month" size={18} color={COLORS.primary} />
-              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurfaceVariant }]}>
+              <AppIcon name="calendar_month" size={18} color={colors.primary} />
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurfaceVariant }]}>
                 {formatMonthYear(selectedDate || today, lang)}
               </Text>
             </View>
@@ -138,7 +146,7 @@ export default function BookDateTimeScreen() {
                     <Text
                       style={[
                         TYPOGRAPHY.labelMd,
-                        { color: selected ? COLORS.onPrimary : disabled ? COLORS.onSurfaceVariant : COLORS.onSurface },
+                        { color: selected ? colors.onPrimary : disabled ? colors.onSurfaceVariant : colors.onSurface },
                       ]}
                     >
                       {formatShortChipDate(d.date, lang)}
@@ -148,10 +156,10 @@ export default function BookDateTimeScreen() {
                         TYPOGRAPHY.labelSm,
                         {
                           color: selected
-                            ? COLORS.onPrimary
+                            ? colors.onPrimary
                             : disabled
-                              ? COLORS.onSurfaceVariant
-                              : COLORS.onSuccessContainer,
+                              ? colors.onSurfaceVariant
+                              : colors.onSuccessContainer,
                         },
                       ]}
                     >
@@ -167,10 +175,10 @@ export default function BookDateTimeScreen() {
         {/* Choose a time */}
         <View style={{ gap: 12 }}>
           <View style={{ gap: 2 }}>
-            <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+            <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
               {t('booking.chooseTime')}
             </Text>
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
               {t('common.eat')}
             </Text>
           </View>
@@ -179,7 +187,7 @@ export default function BookDateTimeScreen() {
             <SkeletonList count={1} />
           ) : (slots.data?.length ?? 0) === 0 ? (
             <Card>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                 {t('booking.noSlotsDay')}
               </Text>
             </Card>
@@ -195,11 +203,11 @@ export default function BookDateTimeScreen() {
                     accessibilityState={{ checked: selected }}
                     style={[styles.slotBtn, selected && styles.slotBtnSelected]}
                   >
-                    {selected && <AppIcon name="schedule" size={16} color={COLORS.onPrimary} />}
+                    {selected && <AppIcon name="schedule" size={16} color={colors.onPrimary} />}
                     <Text
                       style={[
                         TYPOGRAPHY.labelMd,
-                        { color: selected ? COLORS.onPrimary : COLORS.onSurface },
+                        { color: selected ? colors.onPrimary : colors.onSurface },
                       ]}
                     >
                       {s.label}
@@ -219,66 +227,67 @@ export default function BookDateTimeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 24,
-    paddingBottom: 24,
-  },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  dateChip: {
-    minWidth: 88,
-    minHeight: 62,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: RADIUS.default,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  dateChipSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  dateChipDisabled: {
-    backgroundColor: COLORS.surfaceVariant,
-    borderColor: COLORS.outlineVariant,
-    opacity: 0.7,
-  },
-  slotGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  slotBtn: {
-    width: '31.5%',
-    minHeight: SPACING.tapMin,
-    borderRadius: RADIUS.default,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 6,
-  },
-  slotBtnSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  footer: {
-    padding: SPACING.page,
-    backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 24,
+      paddingBottom: 24,
+    },
+    sectionHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    dateChip: {
+      minWidth: 88,
+      minHeight: 62,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: RADIUS.default,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 2,
+    },
+    dateChipSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    dateChipDisabled: {
+      backgroundColor: colors.surfaceVariant,
+      borderColor: colors.outlineVariant,
+      opacity: 0.7,
+    },
+    slotGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    slotBtn: {
+      width: '31.5%',
+      minHeight: SPACING.tapMin,
+      borderRadius: RADIUS.default,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      paddingHorizontal: 6,
+    },
+    slotBtnSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    footer: {
+      padding: SPACING.page,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+    },
+  });

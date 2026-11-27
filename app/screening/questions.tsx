@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -8,13 +8,30 @@ import * as Haptics from 'expo-haptics';
 import { api } from '@/api/client';
 import type { ScreeningQuestionsData } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
+import { saveLocalScreening } from '@/utils/localScreenings';
 import { TopBar } from '@/components/TopBar';
 import { Card } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
-import { CARD_SHADOW, COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
-// Fallback questions for offline screening
+function triggerLightHaptic() {
+  if (Platform.OS === 'web') return;
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+}
+
+function triggerSelectionHaptic() {
+  if (Platform.OS === 'web') return;
+  void Haptics.selectionAsync().catch(() => {});
+}
+
 const FALLBACK_QUESTIONS = [
   {
     id: 'phone',
@@ -101,6 +118,8 @@ const FALLBACK_QUESTIONS = [
 export default function ScreeningQuestionsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors, cardShadow } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const user = useAuthStore((s) => s.user);
 
@@ -125,23 +144,21 @@ export default function ScreeningQuestionsScreen() {
 
   const totalQuestions = questions.length;
   const currentQuestion = questions[currentIndex];
-  const progressPercent = Math.round(((currentIndex + 1) / (totalQuestions + 1)) * 100);
 
   const handleSelectAnswer = async (value: 'no' | 'sometimes' | 'yes') => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerLightHaptic();
     const updated = { ...answers, [currentQuestion.id]: value };
     setAnswers(updated);
 
     if (currentIndex < totalQuestions - 1) {
       setCurrentIndex((prev) => prev + 1);
     } else {
-      // Proceed to red-flags check before final submission
       setShowRedFlags(true);
     }
   };
 
   const toggleRedFlag = (id: string) => {
-    void Haptics.selectionAsync();
+    triggerSelectionHaptic();
     setSelectedRedFlags((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
@@ -161,12 +178,21 @@ export default function ScreeningQuestionsScreen() {
         guestId: user ? undefined : 'guest-' + Date.now(),
       });
 
+      await saveLocalScreening({
+        id: res.id || 'local-' + Date.now(),
+        result: res.result,
+        totalScore: res.totalScore,
+        maxScore: res.maxScore ?? 40,
+        severity: res.severity ?? 'low_risk',
+        completedAt: res.completedAt || new Date().toISOString(),
+        recommendations: res.recommendations ?? [],
+      });
+
       router.replace({
         pathname: '/screening/results',
         params: { resultData: JSON.stringify(res) },
       });
     } catch {
-      // Offline fallback evaluation
       let offlineScore = 0;
       Object.values(answers).forEach((ans) => {
         if (ans === 'yes') offlineScore += 4;
@@ -174,16 +200,19 @@ export default function ScreeningQuestionsScreen() {
       });
       const isRefer = offlineScore >= 10 || selectedRedFlags.length > 0;
       const fallbackResult = {
+        id: 'local-' + Date.now(),
         totalScore: offlineScore,
         maxScore: 40,
-        result: isRefer ? 'refer' : 'pass',
+        result: (isRefer ? 'refer' : 'pass') as 'pass' | 'refer',
         severity: offlineScore >= 26 || selectedRedFlags.length > 0 ? 'significant' : offlineScore >= 10 ? 'mild_moderate' : 'low_risk',
         hasRedFlags: selectedRedFlags.length > 0,
+        completedAt: new Date().toISOString(),
         recommendations: isRefer
           ? [t('screening.referDesc')]
           : [t('screening.passDesc')],
         canBookDirectly: isRefer,
       };
+      await saveLocalScreening(fallbackResult);
       router.replace({
         pathname: '/screening/results',
         params: { resultData: JSON.stringify(fallbackResult) },
@@ -195,14 +224,14 @@ export default function ScreeningQuestionsScreen() {
 
   if (showRedFlags) {
     return (
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: COLORS.background }}>
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
         <TopBar title={t('screening.urgentTitle')} />
         <ScrollView contentContainerStyle={styles.container}>
-          <Card soft style={{ borderLeftWidth: 4, borderLeftColor: COLORS.primary, gap: 6 }}>
-            <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onPrimaryContainer }]}>
+          <Card soft style={{ borderLeftWidth: 4, borderLeftColor: colors.primary, gap: 6 }}>
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
               {t('screening.disclaimerBoxTitle')}
             </Text>
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface }]}>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>
               {t('screening.urgentPrompt')}
             </Text>
           </Card>
@@ -218,9 +247,9 @@ export default function ScreeningQuestionsScreen() {
               <AppIcon
                 name={selectedRedFlags.includes('sudden_loss') ? 'check_box' : 'check_box_outline_blank'}
                 size={24}
-                color={COLORS.primary}
+                color={colors.primary}
               />
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, flex: 1 }]}>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1 }]}>
                 {lang === 'sw'
                   ? 'Kupoteza uwezo wa kusikia ghafla ndani ya siku chache zilizopita'
                   : 'Sudden loss of hearing in one or both ears in recent days'}
@@ -237,9 +266,9 @@ export default function ScreeningQuestionsScreen() {
               <AppIcon
                 name={selectedRedFlags.includes('pain_discharge') ? 'check_box' : 'check_box_outline_blank'}
                 size={24}
-                color={COLORS.primary}
+                color={colors.primary}
               />
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, flex: 1 }]}>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1 }]}>
                 {lang === 'sw'
                   ? 'Maumivu makali ya sikio, kutoka damu au usaha/maji'
                   : 'Severe ear pain, bleeding, or active fluid drainage'}
@@ -260,7 +289,7 @@ export default function ScreeningQuestionsScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar
         title={t('screening.title')}
         step={currentIndex + 1}
@@ -268,18 +297,13 @@ export default function ScreeningQuestionsScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        {/* Progress bar */}
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
-        </View>
-
-        <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurfaceVariant }]}>
+        <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurfaceVariant }]}>
           {t('screening.stepCount', { current: currentIndex + 1, total: totalQuestions })}
         </Text>
 
         {/* Question Card */}
         <Card style={styles.questionCard}>
-          <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onSurface, lineHeight: 28 }]}>
+          <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onSurface, lineHeight: 28 }]}>
             {currentQuestion?.text}
           </Text>
         </Card>
@@ -290,6 +314,7 @@ export default function ScreeningQuestionsScreen() {
             onPress={() => handleSelectAnswer('no')}
             style={({ pressed }) => [
               styles.optionBtn,
+              cardShadow,
               answers[currentQuestion?.id] === 'no' && styles.optionBtnActive,
               pressed && { transform: [{ scale: 0.99 }] },
             ]}
@@ -297,16 +322,17 @@ export default function ScreeningQuestionsScreen() {
             <View style={styles.bulletCircle}>
               <Text style={styles.bulletLetter}>A</Text>
             </View>
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface, flex: 1 }]}>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>
               {lang === 'sw' ? 'Hapana' : 'No'}
             </Text>
-            <AppIcon name="chevron_right" size={20} color={COLORS.onSurfaceVariant} />
+            <AppIcon name="chevron_right" size={20} color={colors.onSurfaceVariant} />
           </Pressable>
 
           <Pressable
             onPress={() => handleSelectAnswer('sometimes')}
             style={({ pressed }) => [
               styles.optionBtn,
+              cardShadow,
               answers[currentQuestion?.id] === 'sometimes' && styles.optionBtnActive,
               pressed && { transform: [{ scale: 0.99 }] },
             ]}
@@ -314,16 +340,17 @@ export default function ScreeningQuestionsScreen() {
             <View style={styles.bulletCircle}>
               <Text style={styles.bulletLetter}>B</Text>
             </View>
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface, flex: 1 }]}>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>
               {lang === 'sw' ? 'Wakati mwingine' : 'Sometimes'}
             </Text>
-            <AppIcon name="chevron_right" size={20} color={COLORS.onSurfaceVariant} />
+            <AppIcon name="chevron_right" size={20} color={colors.onSurfaceVariant} />
           </Pressable>
 
           <Pressable
             onPress={() => handleSelectAnswer('yes')}
             style={({ pressed }) => [
               styles.optionBtn,
+              cardShadow,
               answers[currentQuestion?.id] === 'yes' && styles.optionBtnActive,
               pressed && { transform: [{ scale: 0.99 }] },
             ]}
@@ -331,10 +358,10 @@ export default function ScreeningQuestionsScreen() {
             <View style={styles.bulletCircle}>
               <Text style={styles.bulletLetter}>C</Text>
             </View>
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface, flex: 1 }]}>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>
               {lang === 'sw' ? 'Ndiyo' : 'Yes'}
             </Text>
-            <AppIcon name="chevron_right" size={20} color={COLORS.onSurfaceVariant} />
+            <AppIcon name="chevron_right" size={20} color={colors.onSurfaceVariant} />
           </Pressable>
         </View>
 
@@ -344,7 +371,7 @@ export default function ScreeningQuestionsScreen() {
             onPress={() => setCurrentIndex((prev) => prev - 1)}
             style={{ alignSelf: 'center', padding: SPACING.md }}
           >
-            <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
               {t('common.back')}
             </Text>
           </Pressable>
@@ -354,69 +381,59 @@ export default function ScreeningQuestionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    padding: SPACING.lg,
-    gap: SPACING.md,
-  },
-  progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.surfaceVariant,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: COLORS.primary,
-  },
-  questionCard: {
-    padding: SPACING.lg,
-    minHeight: 140,
-    justifyContent: 'center',
-  },
-  optionsList: {
-    gap: 12,
-    marginTop: SPACING.sm,
-  },
-  optionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: SPACING.md,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
-    borderColor: COLORS.surfaceVariant,
-    minHeight: 60,
-    ...CARD_SHADOW,
-  },
-  optionBtnActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryContainer,
-  },
-  bulletCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.surfaceVariant,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bulletLetter: {
-    ...TYPOGRAPHY.labelMd,
-    color: COLORS.onSurface,
-  },
-  flagBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: SPACING.md,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.surfaceVariant,
-  },
-  flagBoxSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryContainer,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      padding: SPACING.lg,
+      gap: SPACING.md,
+    },
+    questionCard: {
+      padding: SPACING.lg,
+      minHeight: 140,
+      justifyContent: 'center',
+    },
+    optionsList: {
+      gap: 12,
+      marginTop: SPACING.sm,
+    },
+    optionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      padding: SPACING.md,
+      borderRadius: RADIUS.default,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.outline,
+      minHeight: 60,
+    },
+    optionBtnActive: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryContainer,
+    },
+    bulletCircle: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceVariant,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    bulletLetter: {
+      ...TYPOGRAPHY.labelMd,
+      color: colors.onSurface,
+    },
+    flagBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      padding: SPACING.md,
+      borderRadius: RADIUS.default,
+      borderWidth: 1.5,
+      borderColor: colors.outline,
+    },
+    flagBoxSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.primaryContainer,
+    },
+  });

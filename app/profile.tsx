@@ -15,11 +15,22 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Input } from '@/components/Input';
 import { BottomSheet } from '@/components/BottomSheet';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+  type ThemeMode,
+} from '@/theme/tokens';
 
 export default function ProfileSettingsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors, mode, isDark, setMode } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
   const language = useAuthStore((s) => s.language);
@@ -60,18 +71,24 @@ export default function ProfileSettingsScreen() {
     ]);
   };
 
+  const themeOptions: { key: ThemeMode; label: string; icon: string }[] = [
+    { key: 'light', label: t('profile.themeLight'), icon: 'light_mode' },
+    { key: 'dark', label: t('profile.themeDark'), icon: 'dark_mode' },
+    { key: 'system', label: t('profile.themeSystem'), icon: isDark ? 'dark_mode' : 'light_mode' },
+  ];
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={t('profile.title')} />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {user ? (
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <Avatar initials={user.initials || 'HC'} size={64} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                 {user.name || 'HearCare User'}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                 {user.phone}
               </Text>
             </View>
@@ -81,12 +98,12 @@ export default function ProfileSettingsScreen() {
                 setEditOpen(true);
               }}
             >
-              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>{t('common.edit')}</Text>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>{t('common.edit')}</Text>
             </Pressable>
           </Card>
         ) : (
           <Card soft style={{ gap: 12 }}>
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
               {t('profile.guestTitle')}
             </Text>
             <Button
@@ -99,8 +116,8 @@ export default function ProfileSettingsScreen() {
         {/* Language */}
         <Card style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <AppIcon name="language" size={22} color={COLORS.primary} />
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+            <AppIcon name="language" size={22} color={colors.primary} />
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
               {t('profile.language')}
             </Text>
           </View>
@@ -116,7 +133,7 @@ export default function ProfileSettingsScreen() {
                   <Text
                     style={[
                       TYPOGRAPHY.labelMd,
-                      { color: active ? COLORS.onPrimary : COLORS.onSurface },
+                      { color: active ? colors.onPrimary : colors.onSurface },
                     ]}
                   >
                     {code === 'en' ? 'English' : 'Kiswahili'}
@@ -127,17 +144,59 @@ export default function ProfileSettingsScreen() {
           </View>
         </Card>
 
+        {/* Appearance (Day / Night / Auto) */}
+        <Card style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <AppIcon
+              name={isDark ? 'dark_mode' : 'light_mode'}
+              size={22}
+              color={colors.primary}
+            />
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+              {t('profile.appearance')}
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {themeOptions.map((opt) => {
+              const active = mode === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => void setMode(opt.key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: active }}
+                  style={[styles.themeBtn, active && styles.langBtnActive]}
+                >
+                  <AppIcon
+                    name={opt.icon}
+                    size={18}
+                    color={active ? colors.onPrimary : colors.onSurfaceVariant}
+                  />
+                  <Text
+                    style={[
+                      TYPOGRAPHY.labelMd,
+                      { color: active ? colors.onPrimary : colors.onSurface },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+
         {user && (
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <AppIcon name="notifications_active" size={22} color={COLORS.primary} />
-            <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface, flex: 1 }]}>
+            <AppIcon name="notifications_active" size={22} color={colors.primary} />
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>
               {t('profile.reminders')}
             </Text>
             <Switch
               value={user.remindersEnabled}
               onValueChange={(v) => void toggleReminders(v)}
-              trackColor={{ false: COLORS.outline, true: COLORS.primary }}
-              thumbColor={COLORS.onPrimary}
+              trackColor={{ false: colors.outline, true: colors.primary }}
+              thumbColor={colors.onPrimary}
             />
           </Card>
         )}
@@ -158,11 +217,11 @@ export default function ProfileSettingsScreen() {
               onPress={row.onPress}
               style={[styles.menuRow, idx > 0 && styles.divTop]}
             >
-              <AppIcon name={row.icon} size={22} color={COLORS.primary} />
-              <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface, flex: 1 }]}>
+              <AppIcon name={row.icon} size={22} color={colors.primary} />
+              <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface, flex: 1 }]}>
                 {row.label}
               </Text>
-              <AppIcon name="chevron_right" size={22} color={COLORS.onSurfaceVariant} />
+              <AppIcon name="chevron_right" size={22} color={colors.onSurfaceVariant} />
             </Pressable>
           ))}
         </Card>
@@ -182,14 +241,14 @@ export default function ProfileSettingsScreen() {
               onPress={confirmDelete}
               style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.error }]}>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.error }]}>
                 {t('profile.deleteAccount')}
               </Text>
             </Pressable>
           </View>
         )}
 
-        <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant, textAlign: 'center' }]}>
+        <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
           HearCare Tanzania · v1.0.0
         </Text>
       </ScrollView>
@@ -214,7 +273,7 @@ export default function ProfileSettingsScreen() {
               : t('profile.terms')
         }
       >
-        <Text style={[TYPOGRAPHY.bodyLg, { color: COLORS.onSurface }]}>
+        <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface }]}>
           {infoSheet === 'about'
             ? 'HearCare Tanzania helps patients find verified audiologists, book hearing appointments, and read trustworthy ear-care guides in English and Kiswahili.'
             : infoSheet === 'privacy'
@@ -226,35 +285,48 @@ export default function ProfileSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 16,
-    paddingBottom: 36,
-  },
-  langBtn: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: RADIUS.default,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    backgroundColor: COLORS.surfaceVariant,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  langBtnActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  menuRow: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-  },
-  divTop: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 16,
+      paddingBottom: 36,
+    },
+    langBtn: {
+      flex: 1,
+      minHeight: 48,
+      borderRadius: RADIUS.default,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      backgroundColor: colors.surfaceVariant,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    themeBtn: {
+      flex: 1,
+      minHeight: 48,
+      borderRadius: RADIUS.default,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      backgroundColor: colors.surfaceVariant,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    langBtnActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    menuRow: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingVertical: 12,
+    },
+    divTop: {
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+    },
+  });

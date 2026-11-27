@@ -11,12 +11,21 @@ import { eatDateStr, formatEatTime } from '@/utils/time';
 import { TopBar } from '@/components/TopBar';
 import { AppIcon } from '@/components/AppIcon';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function NotificationsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const accessToken = useAuthStore((s) => s.accessToken);
 
   const q = useQuery({
@@ -49,7 +58,7 @@ export default function NotificationsScreen() {
     if (!list.length) return null;
     return (
       <View style={{ gap: 10 }}>
-        <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurfaceVariant }]}>{title}</Text>
+        <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurfaceVariant }]}>{title}</Text>
         {list.map((n) => {
           const unread = !n.readAt;
           const icon =
@@ -64,13 +73,18 @@ export default function NotificationsScreen() {
               onPress={() => void openItem(n)}
               style={[styles.card, unread && styles.cardUnread]}
             >
-              <View style={styles.iconCircle}>
-                <AppIcon name={icon} size={22} color={COLORS.primary} />
+              <View
+                style={[
+                  styles.iconCircle,
+                  { backgroundColor: unread ? colors.surface : colors.surfaceVariant },
+                ]}
+              >
+                <AppIcon name={icon} size={22} color={colors.primary} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{n.title}</Text>
-                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>{n.body}</Text>
-                <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>{n.title}</Text>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>{n.body}</Text>
+                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                   {formatEatTime(n.createdAt)}
                 </Text>
               </View>
@@ -83,13 +97,13 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar
         title={t('notifications.title')}
         right={
           accessToken && items.some((n) => !n.readAt) ? (
             <Pressable onPress={() => void markAll()}>
-              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.primary }]}>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
                 {t('notifications.markAllRead')}
               </Text>
             </Pressable>
@@ -127,38 +141,38 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: {
-    padding: SPACING.page,
-    gap: 16,
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    borderRadius: RADIUS.default,
-    padding: SPACING.lg,
-  },
-  cardUnread: {
-    backgroundColor: COLORS.primaryContainer,
-    borderColor: COLORS.primary,
-  },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: COLORS.primary,
-    marginTop: 6,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    body: {
+      padding: SPACING.page,
+      gap: 16,
+    },
+    card: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+    },
+    cardUnread: {
+      backgroundColor: colors.primaryContainer,
+      borderColor: colors.primary,
+    },
+    iconCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: colors.primary,
+      marginTop: 6,
+    },
+  });

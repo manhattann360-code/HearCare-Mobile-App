@@ -12,11 +12,20 @@ import { AppIcon } from '@/components/AppIcon';
 import { Card, Pill } from '@/components/Card';
 import { Input } from '@/components/Input';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
-import { CARD_SHADOW, COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function LearnHubScreen() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors, cardShadow } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const [tab, setTab] = useState<'all' | 'saved'>('all');
   const [search, setSearch] = useState('');
@@ -44,9 +53,9 @@ export default function LearnHubScreen() {
   const searching = search.trim().length > 0;
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={styles.header}>
-        <Text style={[TYPOGRAPHY.headlineLg, { color: COLORS.onBackground, flex: 1 }]}>
+        <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground, flex: 1 }]}>
           {t('learn.title')}
         </Text>
         <Pressable
@@ -58,7 +67,7 @@ export default function LearnHubScreen() {
           <AppIcon
             name={tab === 'saved' ? 'bookmark' : 'bookmark_border'}
             size={22}
-            color={tab === 'saved' ? COLORS.primary : COLORS.onSurface}
+            color={tab === 'saved' ? colors.primary : colors.onSurface}
           />
         </Pressable>
       </View>
@@ -86,7 +95,7 @@ export default function LearnHubScreen() {
                 <Text
                   style={[
                     TYPOGRAPHY.labelLg,
-                    { color: active ? COLORS.onPrimary : COLORS.onSurfaceVariant },
+                    { color: active ? colors.onPrimary : colors.onSurfaceVariant },
                   ]}
                 >
                   {k === 'all' ? t('learn.allTopics') : t('learn.saved')}
@@ -112,8 +121,8 @@ export default function LearnHubScreen() {
                     style={{ gap: 6 }}
                   >
                     <Pill label={t('learn.availableOffline')} tone="green" icon="download_done" />
-                    <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>{a.title}</Text>
-                    <Text numberOfLines={2} style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                    <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>{a.title}</Text>
+                    <Text numberOfLines={2} style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                       {a.summary}
                     </Text>
                   </Pressable>
@@ -121,7 +130,7 @@ export default function LearnHubScreen() {
                     onPress={async () => setOfflineSaved(await removeOfflineArticle(a.id))}
                     style={{ alignSelf: 'flex-start', paddingVertical: 6 }}
                   >
-                    <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.error }]}>
+                    <Text style={[TYPOGRAPHY.labelMd, { color: colors.error }]}>
                       {t('learn.removeSaved')}
                     </Text>
                   </Pressable>
@@ -133,7 +142,7 @@ export default function LearnHubScreen() {
           <>
             {!searching && (
               <View style={{ gap: 12 }}>
-                <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+                <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
                   {t('learn.topics')}
                 </Text>
                 {topics.isLoading ? (
@@ -148,16 +157,16 @@ export default function LearnHubScreen() {
                         onPress={() => router.push(`/learn/topic/${tp.slug}`)}
                         style={({ pressed }) => [
                           styles.topicCard,
-                          pressed && { borderColor: COLORS.primary },
+                          pressed && { borderColor: colors.primary },
                         ]}
                       >
                         <View style={styles.topicIcon}>
-                          <AppIcon name={tp.icon} size={22} color={COLORS.primary} />
+                          <AppIcon name={tp.icon} size={22} color={colors.primary} />
                         </View>
-                        <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+                        <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                           {tp.name}
                         </Text>
-                        <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onSurfaceVariant }]}>
+                        <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                           {t('learn.articleCount', { count: tp.articleCount })}
                         </Text>
                       </Pressable>
@@ -168,7 +177,7 @@ export default function LearnHubScreen() {
             )}
 
             <View style={{ gap: 12 }}>
-              <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+              <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
                 {t('learn.recommended')}
               </Text>
               {articles.isLoading ? (
@@ -187,8 +196,8 @@ export default function LearnHubScreen() {
                     onPress={() => router.push(`/learn/article/${a.slug}`)}
                     style={({ pressed }) => [
                       styles.articleCard,
-                      CARD_SHADOW,
-                      pressed && { borderColor: COLORS.primary },
+                      cardShadow,
+                      pressed && { borderColor: colors.primary },
                     ]}
                   >
                     {a.heroImageUrl ? (
@@ -199,19 +208,19 @@ export default function LearnHubScreen() {
                       />
                     ) : (
                       <View style={[styles.thumb, styles.thumbFallback]}>
-                        <AppIcon name="menu_book" size={28} color={COLORS.primary} />
+                        <AppIcon name="menu_book" size={28} color={colors.primary} />
                       </View>
                     )}
                     <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={[TYPOGRAPHY.labelSm, { color: COLORS.onPrimaryContainer }]}>
+                      <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
                         {a.tag.toUpperCase()} · {t('home.minRead', { count: a.readMinutes })}
                       </Text>
-                      <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+                      <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                         {a.title}
                       </Text>
                       <Text
                         numberOfLines={2}
-                        style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}
+                        style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}
                       >
                         {a.summary}
                       </Text>
@@ -223,17 +232,17 @@ export default function LearnHubScreen() {
 
             {/* Bottom CTA Card */}
             <Card soft style={{ gap: 8 }}>
-              <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                 {t('learn.ctaTitle')}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onPrimaryContainer }]}>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onPrimaryContainer }]}>
                 {t('learn.ctaBody')}
               </Text>
               <Pressable
                 onPress={() => router.push('/find/location')}
                 style={{ minHeight: 44, justifyContent: 'center' }}
               >
-                <Text style={[TYPOGRAPHY.labelLg, { color: COLORS.primary }]}>
+                <Text style={[TYPOGRAPHY.labelLg, { color: colors.primary }]}>
                   {t('home.findTitle')} →
                 </Text>
               </Pressable>
@@ -245,89 +254,90 @@ export default function LearnHubScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  header: {
-    paddingHorizontal: SPACING.page,
-    paddingTop: 12,
-    paddingBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  body: {
-    paddingHorizontal: SPACING.page,
-    paddingBottom: 32,
-    gap: 20,
-  },
-  tabs: {
-    flexDirection: 'row',
-    gap: 8,
-    padding: 4,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    borderRadius: RADIUS.default,
-  },
-  tab: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabActive: {
-    backgroundColor: COLORS.primary,
-  },
-  topicGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  topicCard: {
-    width: '48.4%',
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    borderRadius: RADIUS.default,
-    padding: 12,
-    gap: 8,
-  },
-  topicIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  articleCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    borderRadius: RADIUS.default,
-    padding: 12,
-  },
-  thumb: {
-    width: 92,
-    height: 92,
-    borderRadius: RADIUS.md,
-  },
-  thumbFallback: {
-    backgroundColor: COLORS.primaryContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    header: {
+      paddingHorizontal: SPACING.page,
+      paddingTop: 12,
+      paddingBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    iconBtn: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    body: {
+      paddingHorizontal: SPACING.page,
+      paddingBottom: 32,
+      gap: 20,
+    },
+    tabs: {
+      flexDirection: 'row',
+      gap: 8,
+      padding: 4,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+    },
+    tab: {
+      flex: 1,
+      minHeight: 48,
+      borderRadius: RADIUS.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabActive: {
+      backgroundColor: colors.primary,
+    },
+    topicGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    topicCard: {
+      width: '48.4%',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: 12,
+      gap: 8,
+    },
+    topicIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    articleCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: 12,
+    },
+    thumb: {
+      width: 92,
+      height: 92,
+      borderRadius: RADIUS.md,
+    },
+    thumbFallback: {
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });

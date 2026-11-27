@@ -1,9 +1,38 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
-const defaultOrigin =
-  Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000';
+function resolveApiOrigin(): string {
+  const raw = process.env.EXPO_PUBLIC_API_URL?.trim() ?? '';
+  const candidate = raw.replace(/^EXPO_PUBLIC_API_URL=/i, '').trim();
 
-export const API_ORIGIN = (process.env.EXPO_PUBLIC_API_URL || defaultOrigin).replace(/\/+$/, '');
+  if (candidate) {
+    try {
+      if (candidate.startsWith('http://') || candidate.startsWith('https://')) {
+        new URL(candidate);
+        return candidate.replace(/\/+$/, '');
+      }
+    } catch {
+      // Invalid URL handled below
+    }
+    if (__DEV__) {
+      console.warn('[HearCare API] Ignoring invalid EXPO_PUBLIC_API_URL:', raw);
+    }
+  }
+
+  if (__DEV__) {
+    const hostUri = Constants.expoConfig?.hostUri;
+    const metroHost = hostUri?.split(':')[0]?.trim();
+    if (metroHost && metroHost !== 'localhost' && metroHost !== '127.0.0.1') {
+      return `http://${metroHost}:4000`;
+    }
+  }
+
+  const defaultOrigin =
+    Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000';
+  return defaultOrigin;
+}
+
+export const API_ORIGIN = resolveApiOrigin();
 export const API_BASE = `${API_ORIGIN}/api/v1`;
 
 export class ApiError extends Error {
@@ -93,13 +122,18 @@ async function rawRequest(
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
 
   let res: Response;
+  let url = `${API_BASE}${path}`;
   try {
-    res = await fetch(buildUrl(path, opts.query), {
+    url = buildUrl(path, opts.query);
+    res = await fetch(url, {
       method,
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
-  } catch {
+  } catch (err) {
+    if (__DEV__) {
+      console.warn('[HearCare API] Network error:', method, url, err);
+    }
     throw new ApiError(0, 'NETWORK', 'Could not connect. Please check your internet connection.');
   }
 

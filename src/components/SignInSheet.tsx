@@ -5,7 +5,7 @@ import { api, ApiError } from '@/api/client';
 import type { User } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
 import { normalizeTzPhone } from '@/utils/time';
-import { COLORS, RADIUS, TYPOGRAPHY } from '@/theme/tokens';
+import { RADIUS, TYPOGRAPHY, useTheme } from '@/theme/tokens';
 import { BottomSheet } from './BottomSheet';
 import { Input } from './Input';
 import { Button } from './Button';
@@ -21,6 +21,7 @@ export function SignInSheet({
   onSignedIn: () => void;
 }) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const setSession = useAuthStore((s) => s.setSession);
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phoneInput, setPhoneInput] = useState('');
@@ -93,7 +94,7 @@ export function SignInSheet({
     <BottomSheet visible={visible} onClose={resetAndClose} title={t('auth.signInToBook')}>
       {step === 'phone' ? (
         <View style={{ gap: 14 }}>
-          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
             {t('auth.phoneHelp')}
           </Text>
           <Input
@@ -117,15 +118,15 @@ export function SignInSheet({
                 height: 24,
                 borderRadius: 6,
                 borderWidth: 2,
-                borderColor: consent ? COLORS.primary : COLORS.outline,
-                backgroundColor: consent ? COLORS.primary : COLORS.surface,
+                borderColor: consent ? colors.primary : colors.outline,
+                backgroundColor: consent ? colors.primary : colors.surface,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              {consent && <AppIcon name="check" size={16} color={COLORS.onPrimary} />}
+              {consent && <AppIcon name="check" size={16} color={colors.onPrimary} />}
             </View>
-            <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurface, flex: 1 }]}>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1 }]}>
               {t('auth.consent')}
             </Text>
           </Pressable>
@@ -133,18 +134,18 @@ export function SignInSheet({
         </View>
       ) : (
         <View style={{ gap: 14 }}>
-          <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
             {t('auth.otpSentTo', { phone: e164 })}
           </Text>
-          {!!devHint && __DEV__ && (
+          {!!devHint && (
             <View
               style={{
                 padding: 10,
                 borderRadius: RADIUS.md,
-                backgroundColor: COLORS.primaryContainer,
+                backgroundColor: colors.primaryContainer,
               }}
             >
-              <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onPrimaryContainer }]}>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
                 Dev SMS code: {devHint}
               </Text>
             </View>

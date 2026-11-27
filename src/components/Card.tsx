@@ -1,6 +1,13 @@
 import React, { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { CARD_SHADOW, COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 import { AppIcon } from './AppIcon';
 
 export function Card({
@@ -12,12 +19,15 @@ export function Card({
   style?: StyleProp<ViewStyle>;
   soft?: boolean;
 }) {
+  const { cardShadow } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <View
       style={[
         styles.card,
         soft ? styles.softCard : styles.whiteCard,
-        !soft && CARD_SHADOW,
+        !soft && cardShadow,
         style,
       ]}
     >
@@ -27,14 +37,6 @@ export function Card({
 }
 
 type Tone = 'blue' | 'green' | 'amber' | 'neutral' | 'error';
-
-const TONE_MAP: Record<Tone, { bg: string; fg: string; iconColor: string }> = {
-  blue: { bg: COLORS.primaryContainer, fg: COLORS.onPrimaryContainer, iconColor: COLORS.primary },
-  green: { bg: COLORS.successContainer, fg: COLORS.onSuccessContainer, iconColor: COLORS.success },
-  amber: { bg: COLORS.warningContainer, fg: COLORS.onWarningContainer, iconColor: COLORS.warning },
-  neutral: { bg: COLORS.surfaceVariant, fg: COLORS.onSurface, iconColor: COLORS.onSurfaceVariant },
-  error: { bg: COLORS.errorContainer, fg: COLORS.onErrorContainer, iconColor: COLORS.error },
-};
 
 export function Pill({
   label,
@@ -47,7 +49,18 @@ export function Pill({
   icon?: string;
   style?: ViewStyle;
 }) {
-  const c = TONE_MAP[tone];
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+  const toneMap: Record<Tone, { bg: string; fg: string; iconColor: string }> = {
+    blue: { bg: colors.primaryContainer, fg: colors.onPrimaryContainer, iconColor: colors.primary },
+    green: { bg: colors.successContainer, fg: colors.onSuccessContainer, iconColor: colors.success },
+    amber: { bg: colors.warningContainer, fg: colors.onWarningContainer, iconColor: colors.warning },
+    neutral: { bg: colors.surfaceVariant, fg: colors.onSurface, iconColor: colors.onSurfaceVariant },
+    error: { bg: colors.errorContainer, fg: colors.onErrorContainer, iconColor: colors.error },
+  };
+  const c = toneMap[tone];
+
   return (
     <View style={[styles.pill, { backgroundColor: c.bg }, style]}>
       {icon && <AppIcon name={icon} size={15} color={c.iconColor} />}
@@ -69,6 +82,9 @@ export function Chip({
   icon?: string;
   trailingIcon?: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   return (
     <Pressable
       onPress={onPress}
@@ -84,13 +100,13 @@ export function Chip({
         <AppIcon
           name={icon}
           size={16}
-          color={selected ? COLORS.onPrimary : COLORS.onPrimaryContainer}
+          color={selected ? colors.onPrimary : colors.onPrimaryContainer}
         />
       )}
       <Text
         style={[
           TYPOGRAPHY.labelMd,
-          { color: selected ? COLORS.onPrimary : COLORS.onPrimaryContainer },
+          { color: selected ? colors.onPrimary : colors.onPrimaryContainer },
         ]}
       >
         {label}
@@ -99,51 +115,52 @@ export function Chip({
         <AppIcon
           name={trailingIcon}
           size={16}
-          color={selected ? COLORS.onPrimary : COLORS.onPrimaryContainer}
+          color={selected ? colors.onPrimary : colors.onPrimaryContainer}
         />
       )}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    borderRadius: RADIUS.default,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    padding: SPACING.lg,
-  },
-  whiteCard: {
-    backgroundColor: COLORS.surface,
-  },
-  softCard: {
-    backgroundColor: COLORS.primaryContainer,
-  },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.full,
-    alignSelf: 'flex-start',
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 40,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-  },
-  chipSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  chipDefault: {
-    backgroundColor: COLORS.primaryContainer,
-    borderColor: COLORS.outline,
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    card: {
+      borderRadius: RADIUS.default,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      padding: SPACING.lg,
+    },
+    whiteCard: {
+      backgroundColor: colors.surface,
+    },
+    softCard: {
+      backgroundColor: colors.primaryContainer,
+    },
+    pill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: RADIUS.full,
+      alignSelf: 'flex-start',
+    },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      minHeight: 40,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: RADIUS.full,
+      borderWidth: 1,
+    },
+    chipSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    chipDefault: {
+      backgroundColor: colors.primaryContainer,
+      borderColor: colors.outline,
+    },
+  });

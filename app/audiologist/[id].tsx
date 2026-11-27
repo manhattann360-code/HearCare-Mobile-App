@@ -15,12 +15,21 @@ import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { Card, Pill } from '@/components/Card';
 import { ContactSheet } from '@/components/AudiologistCard';
-import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from '@/theme/tokens';
+import {
+  RADIUS,
+  SPACING,
+  TYPOGRAPHY,
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '@/theme/tokens';
 
 export default function AudiologistProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const startBooking = useBookingStore((s) => s.startBooking);
   const [contactOpen, setContactOpen] = useState(false);
@@ -34,7 +43,7 @@ export default function AudiologistProfileScreen() {
   const a = detail.data;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar
         right={
           a ? (
@@ -48,7 +57,7 @@ export default function AudiologistProfileScreen() {
               accessibilityLabel="Share"
               style={styles.shareBtn}
             >
-              <AppIcon name="share" size={20} color={COLORS.onSurface} />
+              <AppIcon name="share" size={20} color={colors.onSurface} />
             </Pressable>
           ) : undefined
         }
@@ -68,15 +77,15 @@ export default function AudiologistProfileScreen() {
             {/* Header Card */}
             <Card style={{ alignItems: 'center', gap: 10 }}>
               <Avatar uri={a.photoUrl} initials={a.initials} size={88} />
-              <Text style={[TYPOGRAPHY.headlineMd, { color: COLORS.onSurface, textAlign: 'center' }]}>
+              <Text style={[TYPOGRAPHY.headlineMd, { color: colors.onSurface, textAlign: 'center' }]}>
                 {a.name}
               </Text>
               <Pill label={`${a.title} · ${t('common.verified')}`} tone="blue" icon="verified_user" />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <AppIcon name="local_hospital" size={18} color={COLORS.primary} />
-                <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurface }]}>{a.clinic.name}</Text>
+                <AppIcon name="local_hospital" size={18} color={colors.primary} />
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>{a.clinic.name}</Text>
               </View>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                 {t('common.yearsExperience', { count: a.yearsExperience })}
               </Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -89,16 +98,16 @@ export default function AudiologistProfileScreen() {
             {/* About */}
             {!!a.bio && (
               <View style={{ gap: 8 }}>
-                <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+                <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
                   {t('find.about')}
                 </Text>
-                <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>{a.bio}</Text>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>{a.bio}</Text>
               </View>
             )}
 
             {/* Services */}
             <View style={{ gap: 8 }}>
-              <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+              <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
                 {t('find.services')}
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -110,15 +119,15 @@ export default function AudiologistProfileScreen() {
 
             {/* Clinic Card */}
             <View style={{ gap: 8 }}>
-              <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+              <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
                 {t('find.clinic')}
               </Text>
               <Card style={{ gap: 14 }}>
                 <View style={{ gap: 4 }}>
-                  <Text style={[TYPOGRAPHY.titleMd, { color: COLORS.onSurface }]}>
+                  <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                     {a.clinic.name}
                   </Text>
-                  <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                     {[a.clinic.addressLine, a.clinic.district, a.clinic.region].filter(Boolean).join(', ')}
                   </Text>
                 </View>
@@ -133,8 +142,8 @@ export default function AudiologistProfileScreen() {
                   }
                   style={styles.mapBox}
                 >
-                  <AppIcon name="map" size={28} color={COLORS.primary} />
-                  <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onPrimaryContainer }]}>
+                  <AppIcon name="map" size={28} color={colors.primary} />
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
                     {t('home.getDirections')}
                   </Text>
                 </Pressable>
@@ -155,22 +164,22 @@ export default function AudiologistProfileScreen() {
                       variant="secondary"
                       icon="chat"
                       onPress={() => openWhatsApp(a.clinic.whatsapp || a.clinic.phone)}
-                      style={{ flex: 1, backgroundColor: COLORS.successContainer }}
+                      style={{ flex: 1, backgroundColor: colors.successContainer }}
                     />
                   )}
                 </View>
 
                 {a.clinic.openingHours.length > 0 && (
                   <View style={styles.hoursBox}>
-                    <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onSurface }]}>
+                    <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
                       {t('find.openingHours')}
                     </Text>
                     {a.clinic.openingHours.map((h, i) => (
                       <View key={i} style={styles.hourRow}>
-                        <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                        <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                           {h.label}
                         </Text>
-                        <Text style={[TYPOGRAPHY.bodyMd, { color: COLORS.onSurfaceVariant }]}>
+                        <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                           {h.hours}
                         </Text>
                       </View>
@@ -183,7 +192,7 @@ export default function AudiologistProfileScreen() {
             {/* Next available slots */}
             {a.nextSlots.length > 0 && (
               <View style={{ gap: 8 }}>
-                <Text style={[TYPOGRAPHY.headlineSm, { color: COLORS.onBackground }]}>
+                <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
                   {t('find.nextAvailable')}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -199,7 +208,7 @@ export default function AudiologistProfileScreen() {
                       }}
                       style={styles.slotChip}
                     >
-                      <Text style={[TYPOGRAPHY.labelMd, { color: COLORS.onPrimaryContainer }]}>
+                      <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
                         {slot.label}
                       </Text>
                     </Pressable>
@@ -224,7 +233,7 @@ export default function AudiologistProfileScreen() {
               accessibilityLabel={t('find.callClinic')}
               style={styles.callCircle}
             >
-              <AppIcon name="call" size={22} color={COLORS.onSurface} />
+              <AppIcon name="call" size={22} color={colors.onSurface} />
             </Pressable>
           </View>
 
@@ -241,68 +250,69 @@ export default function AudiologistProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  shareBtn: {
-    width: SPACING.tapMin,
-    height: SPACING.tapMin,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  body: {
-    padding: SPACING.page,
-    gap: 22,
-    paddingBottom: 32,
-  },
-  mapBox: {
-    height: 96,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primaryContainer,
-    borderWidth: 1,
-    borderColor: COLORS.outline,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  hoursBox: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-    paddingTop: 12,
-    gap: 6,
-  },
-  hourRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  slotChip: {
-    minHeight: 48,
-    paddingHorizontal: 16,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primaryContainer,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    justifyContent: 'center',
-  },
-  footer: {
-    padding: SPACING.page,
-    backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  callCircle: {
-    width: SPACING.tapMin,
-    height: SPACING.tapMin,
-    borderRadius: RADIUS.full,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    shareBtn: {
+      width: SPACING.tapMin,
+      height: SPACING.tapMin,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    body: {
+      padding: SPACING.page,
+      gap: 22,
+      paddingBottom: 32,
+    },
+    mapBox: {
+      height: 96,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primaryContainer,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    hoursBox: {
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+      paddingTop: 12,
+      gap: 6,
+    },
+    hourRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    slotChip: {
+      minHeight: 48,
+      paddingHorizontal: 16,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.primaryContainer,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      justifyContent: 'center',
+    },
+    footer: {
+      padding: SPACING.page,
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    callCircle: {
+      width: SPACING.tapMin,
+      height: SPACING.tapMin,
+      borderRadius: RADIUS.full,
+      borderWidth: 2,
+      borderColor: colors.outline,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });
