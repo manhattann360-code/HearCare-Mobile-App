@@ -10,6 +10,7 @@ import { Input } from '@/components/Input';
 import { Button } from '@/components/Button';
 import { AppIcon } from '@/components/AppIcon';
 import {
+  RADIUS,
   SPACING,
   TYPOGRAPHY,
   useTheme,
@@ -108,6 +109,32 @@ export default function PhoneEntryScreen() {
               {t('auth.privacyNote')}
             </Text>
           </View>
+
+          <View style={styles.specialistDivider}>
+            <View style={styles.divLine} />
+          </View>
+
+          <Pressable
+            onPress={() => router.push('/specialist/register')}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.specialistCard,
+              pressed && { borderColor: colors.primary },
+            ]}
+          >
+            <View style={styles.specialistIcon}>
+              <AppIcon name="medical_services" size={22} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
+                {t('specialist.authPromptTitle')}
+              </Text>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                {t('specialist.authPromptCta')}
+              </Text>
+            </View>
+            <AppIcon name="chevron_right" size={20} color={colors.primary} />
+          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -145,5 +172,31 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
+    },
+    specialistDivider: {
+      paddingVertical: 4,
+    },
+    divLine: {
+      height: 1,
+      backgroundColor: colors.outlineVariant,
+    },
+    specialistCard: {
+      minHeight: 64,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.default,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      padding: SPACING.md,
+    },
+    specialistIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });

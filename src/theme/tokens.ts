@@ -46,6 +46,17 @@ export interface ThemeColors {
   passportRefer: string;
   passportOverlay: string;
   passportDivider: string;
+
+  earLeft: string;
+  earRight: string;
+  bandNormal: string;
+  bandMild: string;
+  bandModerate: string;
+  bandSevere: string;
+  headphoneShell: string;
+  headphoneShellMid: string;
+  headphoneCushion: string;
+  headphoneShadow: string;
 }
 
 export const LIGHT_COLORS: ThemeColors = {
@@ -90,6 +101,17 @@ export const LIGHT_COLORS: ThemeColors = {
   passportRefer: '#FDE68A',
   passportOverlay: 'rgba(255, 255, 255, 0.16)',
   passportDivider: 'rgba(255, 255, 255, 0.18)',
+
+  earLeft: '#2563EB',
+  earRight: '#DC2626',
+  bandNormal: '#ECFDF5',
+  bandMild: '#F8FAFC',
+  bandModerate: '#FFFBEB',
+  bandSevere: '#FEF2F2',
+  headphoneShell: '#E2E8F0',
+  headphoneShellMid: '#CBD5E1',
+  headphoneCushion: '#F1F5F9',
+  headphoneShadow: '#CBD5E1',
 };
 
 export const DARK_COLORS: ThemeColors = {
@@ -134,6 +156,17 @@ export const DARK_COLORS: ThemeColors = {
   passportRefer: '#FDE68A',
   passportOverlay: 'rgba(255, 255, 255, 0.16)',
   passportDivider: 'rgba(255, 255, 255, 0.18)',
+
+  earLeft: '#60A5FA',
+  earRight: '#F87171',
+  bandNormal: '#0D2F27',
+  bandMild: '#1A2D42',
+  bandModerate: '#33240B',
+  bandSevere: '#3B1217',
+  headphoneShell: '#334155',
+  headphoneShellMid: '#1E293B',
+  headphoneCushion: '#475569',
+  headphoneShadow: '#020617',
 };
 
 export const RADIUS = {

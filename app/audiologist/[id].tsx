@@ -54,7 +54,7 @@ export default function AudiologistProfileScreen() {
                 })
               }
               accessibilityRole="button"
-              accessibilityLabel="Share"
+              accessibilityLabel={t('common.share')}
               style={styles.shareBtn}
             >
               <AppIcon name="share" size={20} color={colors.onSurface} />

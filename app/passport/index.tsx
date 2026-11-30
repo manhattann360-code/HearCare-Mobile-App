@@ -8,11 +8,13 @@ import { api } from '@/api/client';
 import type { Appointment, PassportData } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
 import { getLocalScreenings, type StoredScreening } from '@/utils/localScreenings';
-import { formatEatTime, formatShortChipDate } from '@/utils/time';
+import { formatEatTime, formatLongDate, formatShortChipDate } from '@/utils/time';
 import { TopBar } from '@/components/TopBar';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
+import { AudiogramChart } from '@/components/AudiogramChart';
+import { getWhoGradeLabel } from '@/screening/clinicalGrading';
 import {
   RADIUS,
   SPACING,
@@ -43,7 +45,7 @@ export default function HearingPassportScreen() {
   });
 
   const appointmentsQuery = useQuery({
-    queryKey: ['appointments', accessToken],
+    queryKey: ['appointments', accessToken, lang],
     queryFn: () => api.get<Appointment[]>('/appointments'),
     enabled: !!accessToken,
   });
@@ -66,7 +68,7 @@ export default function HearingPassportScreen() {
   const latestScreening = passport?.latestScreening ?? screenings[0] ?? null;
 
   const passportId = passport?.passportNumber ?? (user ? `TZ-HC-${user.id.slice(-6).toUpperCase()}` : 'TZ-HC-GUEST');
-  const holderName = user?.name || passport?.holderName || 'HearCare Patient';
+  const holderName = user?.name || passport?.holderName || t('passport.defaultPatient');
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -113,7 +115,11 @@ export default function HearingPassportScreen() {
                   },
                 ]}
               >
-                {latestScreening?.result ? latestScreening.result.toUpperCase() : '—'}
+                {latestScreening?.result === 'pass'
+                  ? t('passport.resultPass')
+                  : latestScreening?.result === 'refer'
+                    ? t('passport.resultRefer')
+                    : '—'}
               </Text>
               <Text style={styles.metricLabel}>{t('passport.latestResult')}</Text>
             </View>
@@ -135,6 +141,46 @@ export default function HearingPassportScreen() {
           </View>
         </Card>
 
+        {/* Latest Audiogram Preview */}
+        {latestScreening?.testType === 'audiometry' &&
+          latestScreening.audiometry &&
+          !latestScreening.hasRedFlags && (
+            <Card style={{ gap: 10 }}>
+              <View style={styles.sectionHeaderRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                    {t('passport.latestAudiogram')}
+                  </Text>
+                  <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
+                    {latestScreening.profile?.name || holderName} ·{' '}
+                    {getWhoGradeLabel(latestScreening.audiometry.whoGrade, lang)}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/screening/results',
+                      params: { resultData: JSON.stringify(latestScreening) },
+                    })
+                  }
+                >
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                    {t('passport.viewReport')}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <AudiogramChart
+                compact
+                leftThresholds={latestScreening.audiometry.leftThresholds}
+                rightThresholds={latestScreening.audiometry.rightThresholds}
+                leftNoResponse={latestScreening.audiometry.leftNoResponse}
+                rightNoResponse={latestScreening.audiometry.rightNoResponse}
+                showSpeechBanana={false}
+              />
+            </Card>
+          )}
+
         {/* Screening History Section */}
         <View style={{ gap: 12 }}>
           <View style={styles.sectionHeaderRow}>
@@ -151,31 +197,45 @@ export default function HearingPassportScreen() {
           {screenings.length > 0 ? (
             screenings.map((s) => {
               const isPass = s.result === 'pass';
+              const isAudiometry = s.testType === 'audiometry' && Boolean(s.audiometry);
               return (
-                <Card key={s.id} style={styles.historyCard}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                      <AppIcon
-                        name={isPass ? 'check_circle' : 'warning'}
-                        size={22}
-                        color={isPass ? colors.onSuccessContainer : colors.onWarningContainer}
-                      />
-                      <View style={{ flex: 1 }}>
-                        <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                          {isPass ? t('screening.passTitle') : t('screening.referTitle')}
-                        </Text>
-                        <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
-                          {s.completedAt ? new Date(s.completedAt).toLocaleDateString() : 'Recent'}
+                <Pressable
+                  key={s.id}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/screening/results',
+                      params: { resultData: JSON.stringify(s) },
+                    })
+                  }
+                >
+                  <Card style={styles.historyCard}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                        <AppIcon
+                          name={isPass ? 'check_circle' : 'warning'}
+                          size={22}
+                          color={isPass ? colors.onSuccessContainer : colors.onWarningContainer}
+                        />
+                        <View style={{ flex: 1 }}>
+                          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                            {isPass ? t('screening.passTitle') : t('screening.referTitle')}
+                          </Text>
+                          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
+                            {s.profile?.name ? `${s.profile.name} · ` : ''}
+                            {s.completedAt ? formatLongDate(s.completedAt, lang) : t('passport.recent')}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={[styles.resultPill, { backgroundColor: isPass ? colors.successContainer : colors.warningContainer }]}>
+                        <Text style={[TYPOGRAPHY.labelSm, { color: isPass ? colors.onSuccessContainer : colors.onWarningContainer }]}>
+                          {isAudiometry && s.audiometry
+                            ? `${s.audiometry.betterEarPta4} dB HL`
+                            : `${s.totalScore} / 40`}
                         </Text>
                       </View>
                     </View>
-                    <View style={[styles.resultPill, { backgroundColor: isPass ? colors.successContainer : colors.warningContainer }]}>
-                      <Text style={[TYPOGRAPHY.labelSm, { color: isPass ? colors.onSuccessContainer : colors.onWarningContainer }]}>
-                        {s.totalScore} / 40
-                      </Text>
-                    </View>
-                  </View>
-                </Card>
+                  </Card>
+                </Pressable>
               );
             })
           ) : (
@@ -215,8 +275,14 @@ export default function HearingPassportScreen() {
                     </Text>
                   </View>
                   <View style={styles.statusPill}>
-                    <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer, textTransform: 'capitalize' }]}>
-                      {a.status}
+                    <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
+                      {a.status === 'confirmed'
+                        ? t('bookings.statusConfirmed')
+                        : a.status === 'completed'
+                          ? t('bookings.statusCompleted')
+                          : a.status === 'no_show'
+                            ? t('bookings.statusNoShow')
+                            : t('bookings.statusCancelled')}
                     </Text>
                   </View>
                 </View>

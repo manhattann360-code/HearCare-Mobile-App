@@ -85,7 +85,7 @@ export default function ArticleReaderScreen() {
             <Pressable
               onPress={() => void toggleSaveOffline()}
               accessibilityRole="button"
-              accessibilityLabel="Bookmark"
+              accessibilityLabel={savedOffline ? t('learn.savedOfflineBtn') : t('learn.saveOffline')}
               style={styles.topIcon}
             >
               <AppIcon
@@ -131,7 +131,8 @@ export default function ArticleReaderScreen() {
           <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             <View style={{ gap: 8 }}>
               <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
-                {a.tag.toUpperCase()} · {t('home.minRead', { count: a.readMinutes })}
+                {t(`learn.tags.${a.tag}`, { defaultValue: a.tag }).toUpperCase()} ·{' '}
+                {t('home.minRead', { count: a.readMinutes })}
               </Text>
               <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground, fontSize: 24 * scale, lineHeight: 32 * scale }]}>
                 {a.title}

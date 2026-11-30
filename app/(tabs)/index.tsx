@@ -60,13 +60,13 @@ export default function HomeDashboardScreen() {
   const todayKey = eatDateStr(new Date());
 
   const upcoming = useQuery({
-    queryKey: ['appointments', 'upcoming', accessToken],
+    queryKey: ['appointments', 'upcoming', accessToken, lang],
     queryFn: () => api.get<Appointment[]>('/appointments', { scope: 'upcoming' }),
     enabled: !!accessToken,
   });
 
   const notifs = useQuery({
-    queryKey: ['notifications', accessToken],
+    queryKey: ['notifications', accessToken, lang],
     queryFn: () => api.list<AppNotification>('/me/notifications'),
     enabled: !!accessToken,
   });
@@ -112,11 +112,7 @@ export default function HomeDashboardScreen() {
 
   const handleTalkToHearCare = () => {
     const phone = cfg.data?.supportWhatsapp || '+255712345678';
-    const message =
-      lang === 'sw'
-        ? 'Habari HearCare, nahitaji ushauri kuhusu afya ya masikio na kusikia.'
-        : 'Hello HearCare, I would like advice about my hearing health.';
-    openWhatsApp(phone, message);
+    openWhatsApp(phone, t('home.whatsappGreeting'));
   };
 
   const quickAccessItems = [
@@ -180,7 +176,8 @@ export default function HomeDashboardScreen() {
             <View
               style={styles.langSwitch}
               accessibilityRole="radiogroup"
-              aria-label="Language selection"
+              accessibilityLabel={t('home.langSwitchLabel')}
+              aria-label={t('home.langSwitchLabel')}
             >
               {(['en', 'sw'] as Lang[]).map((code) => {
                 const active = lang === code;
@@ -224,7 +221,7 @@ export default function HomeDashboardScreen() {
             <Pressable
               onPress={() => router.push('/notifications')}
               accessibilityRole="button"
-              accessibilityLabel="Notifications"
+              accessibilityLabel={t('notifications.title')}
               style={({ pressed }) => [
                 styles.circleBtn,
                 pressed && { backgroundColor: colors.surfaceVariant },
@@ -237,7 +234,7 @@ export default function HomeDashboardScreen() {
             <Pressable
               onPress={() => router.push('/profile')}
               accessibilityRole="button"
-              accessibilityLabel="My profile"
+              accessibilityLabel={t('profile.title')}
               style={({ pressed }) => [
                 styles.circleBtn,
                 styles.avatarBtn,
@@ -466,7 +463,7 @@ export default function HomeDashboardScreen() {
                 <Pressable
                   onPress={() => void dismissTipToday(todayKey)}
                   accessibilityRole="button"
-                  accessibilityLabel="Dismiss tip"
+                  accessibilityLabel={t('home.dismissTip')}
                   style={styles.dismissBtn}
                 >
                   <AppIcon name="close" size={20} color={colors.onSurfaceVariant} />
@@ -542,8 +539,10 @@ export default function HomeDashboardScreen() {
                       { color: colors.onPrimaryContainer },
                     ]}
                   >
-                    {featured.data.tag.toUpperCase()} ·{' '}
-                    {t('home.minRead', { count: featured.data.readMinutes })}
+                    {t(`learn.tags.${featured.data.tag}`, {
+                      defaultValue: featured.data.tag,
+                    }).toUpperCase()}{' '}
+                    · {t('home.minRead', { count: featured.data.readMinutes })}
                   </Text>
                   <Text numberOfLines={2} style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                     {featured.data.title}
@@ -560,6 +559,39 @@ export default function HomeDashboardScreen() {
               </Pressable>
             </View>
           )}
+
+          {/* 7. For Audiologists & ENT Doctors */}
+          <Pressable
+            onPress={() => router.push('/specialist/register')}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.specialistBanner,
+              cardShadow,
+              pressed && { borderColor: colors.primary },
+            ]}
+          >
+            <View style={styles.specialistHeader}>
+              <View style={styles.specialistBadge}>
+                <AppIcon name="medical_services" size={16} color={colors.primary} />
+                <Text style={[TYPOGRAPHY.labelSm, { color: colors.primary }]}>
+                  {t('specialist.homeBadge')}
+                </Text>
+              </View>
+              <AppIcon name="chevron_right" size={20} color={colors.primary} />
+            </View>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+              {t('specialist.homeTitle')}
+            </Text>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+              {t('specialist.homeDesc')}
+            </Text>
+            <View style={styles.specialistCta}>
+              <AppIcon name="person_add" size={18} color={colors.primary} />
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                {t('specialist.homeCta')}
+              </Text>
+            </View>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -853,5 +885,34 @@ const createStyles = (colors: ThemeColors) =>
     },
     tabularNums: {
       fontVariant: ['tabular-nums'],
+    },
+    specialistBanner: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+      gap: SPACING.sm,
+    },
+    specialistHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    specialistBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.primaryContainer,
+    },
+    specialistCta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 4,
+      minHeight: 36,
     },
   });

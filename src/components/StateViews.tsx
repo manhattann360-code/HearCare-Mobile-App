@@ -148,7 +148,9 @@ export function ErrorState({
         {message || t('common.errorBody')}
       </Text>
       {!!code && (
-        <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>Error code: {code}</Text>
+        <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
+          {t('common.errorCode', { code })}
+        </Text>
       )}
       {onRetry && (
         <Button label={t('common.tryAgain')} onPress={onRetry} style={{ width: '100%', marginTop: 8 }} />

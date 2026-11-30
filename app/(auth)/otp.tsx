@@ -43,7 +43,7 @@ export default function OtpVerifyScreen() {
 
   const onVerify = async () => {
     if (code.trim().length < 4) {
-      setError('Enter the 6-digit code');
+      setError(t('auth.otpInvalid'));
       return;
     }
     setError('');
@@ -106,7 +106,7 @@ export default function OtpVerifyScreen() {
         {!!hint && (
           <View style={styles.devBox}>
             <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
-              Dev SMS code: {hint}
+              {t('auth.devSmsCode', { code: hint })}
             </Text>
           </View>
         )}

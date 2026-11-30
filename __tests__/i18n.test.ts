@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import i18n from '@/i18n';
 import en from '@/i18n/en.json';
 import sw from '@/i18n/sw.json';
 
@@ -85,5 +86,46 @@ describe('i18n translation completeness', () => {
     const enPaths = collectLeafPaths(en as Record<string, unknown>);
     const swPaths = collectLeafPaths(sw as Record<string, unknown>);
     expect(swPaths).toEqual(enPaths);
+  });
+
+  it('does not leak Swahili greetings into en.json or English prompts into sw.json', () => {
+    const enLeaves = collectLeafPaths(en as Record<string, unknown>);
+    const swLeaves = collectLeafPaths(sw as Record<string, unknown>);
+
+    const enAllowlist = new Set(['home.whatsappGreeting']);
+    for (const p of enLeaves) {
+      if (enAllowlist.has(p)) continue;
+      const val = getKeyValue(en as Record<string, unknown>, p);
+      const text = Array.isArray(val) ? val.join(' ') : String(val);
+      expect(text).not.toMatch(/\b(karibu|habari|endelea|chagua lugha)\b/i);
+    }
+
+    for (const p of swLeaves) {
+      const val = getKeyValue(sw as Record<string, unknown>, p);
+      const text = Array.isArray(val) ? val.join(' ') : String(val);
+      expect(text).not.toMatch(/\b(welcome|choose your language)\b/i);
+    }
+  });
+
+  it('switches cleanly between English and Swahili via i18n.changeLanguage', async () => {
+    await i18n.changeLanguage('en');
+    expect(i18n.t('home.kicker')).toBe('Welcome to HearCare Tanzania');
+    expect(i18n.t('home.greeting', { name: 'Amina' })).toBe('Hello, Amina');
+    expect(i18n.t('home.greetingGuest')).toBe('Hello');
+    expect(i18n.t('learn.ctaTitle')).toBe('Need personalised advice?');
+    expect(i18n.t('auth.welcomeTitle')).toBe('Welcome');
+    expect(i18n.t('profile.aboutBody')).toContain('HearCare Tanzania helps patients');
+    expect(i18n.t('learn.tags.care-guide')).toBe('Care guide');
+
+    await i18n.changeLanguage('sw');
+    expect(i18n.t('home.kicker')).toBe('Karibu HearCare Tanzania');
+    expect(i18n.t('home.greeting', { name: 'Amina' })).toBe('Habari, Amina');
+    expect(i18n.t('home.greetingGuest')).toBe('Habari');
+    expect(i18n.t('learn.ctaTitle')).toBe('Habari! Unahitaji ushauri binafsi?');
+    expect(i18n.t('auth.welcomeTitle')).toBe('Karibu');
+    expect(i18n.t('profile.aboutBody')).toContain('HearCare Tanzania inawasaidia wagonjwa');
+    expect(i18n.t('learn.tags.care-guide')).toBe('Mwongozo wa utunzaji');
+
+    await i18n.changeLanguage('en');
   });
 });

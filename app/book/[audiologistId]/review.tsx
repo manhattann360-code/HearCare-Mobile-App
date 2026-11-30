@@ -206,7 +206,11 @@ export default function BookReviewConfirmScreen() {
             <AppIcon name="verified_user" size={22} color={colors.primary} />
             <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>
               {t('booking.payAtClinic')}{' '}
-              {aud?.acceptsInsurance?.length ? `${aud.acceptsInsurance.join(' / ')}` : ''}
+              {aud?.acceptsInsurance?.length
+                ? aud.acceptsInsurance
+                    .map((ins) => (ins === 'Cash' ? t('find.insuranceCash') : ins))
+                    .join(' / ')
+                : ''}
             </Text>
           </View>
           <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onPrimaryContainer }]}>

@@ -86,7 +86,7 @@ export default function ProfileSettingsScreen() {
             <Avatar initials={user.initials || 'HC'} size={64} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                {user.name || 'HearCare User'}
+                {user.name || t('profile.defaultUser')}
               </Text>
               <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                 {user.phone}
@@ -201,6 +201,27 @@ export default function ProfileSettingsScreen() {
           </Card>
         )}
 
+        <Card soft style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={styles.specialistIcon}>
+            <AppIcon name="medical_services" size={22} color={colors.primary} />
+          </View>
+          <Pressable
+            onPress={() => router.push('/specialist/register')}
+            accessibilityRole="button"
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                {t('specialist.entryTitle')}
+              </Text>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                {t('specialist.entrySub')}
+              </Text>
+            </View>
+            <AppIcon name="chevron_right" size={22} color={colors.primary} />
+          </Pressable>
+        </Card>
+
         <Card style={{ paddingVertical: 4 }}>
           {[
             { icon: 'info', label: t('profile.about'), onPress: () => setInfoSheet('about') },
@@ -275,10 +296,10 @@ export default function ProfileSettingsScreen() {
       >
         <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface }]}>
           {infoSheet === 'about'
-            ? 'HearCare Tanzania helps patients find verified audiologists, book hearing appointments, and read trustworthy ear-care guides in English and Kiswahili.'
+            ? t('profile.aboutBody')
             : infoSheet === 'privacy'
-              ? 'We collect only your phone number, optional name, region and appointment details to book and remind you of visits. You may delete your account at any time.'
-              : 'HearCare connects patients with licensed clinics and provides educational guides. Health articles are educational only and do not replace clinical diagnosis.'}
+              ? t('profile.privacyBody')
+              : t('profile.termsBody')}
         </Text>
       </BottomSheet>
     </SafeAreaView>
@@ -328,5 +349,13 @@ const createStyles = (colors: ThemeColors) =>
     divTop: {
       borderTopWidth: 1,
       borderTopColor: colors.outlineVariant,
+    },
+    specialistIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });

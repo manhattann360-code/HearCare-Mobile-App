@@ -66,7 +66,7 @@ export default function BookDateTimeScreen() {
   }, [avail.data, selectedDate]);
 
   const slots = useQuery({
-    queryKey: ['slots', audiologistId, selectedDate],
+    queryKey: ['slots', audiologistId, selectedDate, lang],
     queryFn: () => api.get<TimeSlot[]>(`/audiologists/${audiologistId}/slots`, { date: selectedDate }),
     enabled: !!audiologistId && !!selectedDate,
   });

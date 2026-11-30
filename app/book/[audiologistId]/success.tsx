@@ -85,7 +85,7 @@ export default function BookingSuccessScreen() {
             variant="secondary"
             icon="event"
             onPress={async () => {
-              const ok = await addAppointmentToCalendar(appt);
+              const ok = await addAppointmentToCalendar(appt, lang);
               if (ok) setCalAdded(true);
             }}
           />

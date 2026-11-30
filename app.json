@@ -18,7 +18,9 @@
       "bundleIdentifier": "tz.hearcare.app",
       "infoPlist": {
         "NSCalendarsUsageDescription": "HearCare saves your confirmed hearing appointment to your calendar.",
-        "NSCalendarsFullAccessUsageDescription": "HearCare saves your confirmed hearing appointment to your calendar."
+        "NSCalendarsFullAccessUsageDescription": "HearCare saves your confirmed hearing appointment to your calendar.",
+        "NSMicrophoneUsageDescription": "HearCare measures background room noise before and during your hearing test to ensure accurate results.",
+        "NSBluetoothAlwaysUsageDescription": "HearCare checks for connected Bluetooth headphones or earphones for Left and Right ear hearing tests."
       }
     },
     "android": {
@@ -31,7 +33,10 @@
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.READ_CALENDAR",
-        "android.permission.WRITE_CALENDAR"
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.BLUETOOTH_CONNECT"
       ]
     },
     "plugins": [
@@ -42,7 +47,19 @@
           "color": "#0066CC"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-av",
+        {
+          "microphonePermission": "HearCare measures background room noise before and during your hearing test to ensure accurate results."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow HearCare to access your photos to upload a specialist profile picture."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

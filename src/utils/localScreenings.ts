@@ -1,15 +1,21 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { AudiometryData, ScreeningProfileInfo } from '@/screening/types';
 
 const LOCAL_SCREENINGS_KEY = 'hc_local_screenings_v1';
 
 export interface StoredScreening {
   id: string;
+  testType?: 'questionnaire' | 'audiometry';
   result: 'pass' | 'refer';
   totalScore: number;
   maxScore: number;
   severity: string;
+  hasRedFlags?: boolean;
   completedAt: string;
   recommendations: string[];
+  disclaimer?: string;
+  profile?: ScreeningProfileInfo | null;
+  audiometry?: AudiometryData | null;
 }
 
 export async function getLocalScreenings(): Promise<StoredScreening[]> {

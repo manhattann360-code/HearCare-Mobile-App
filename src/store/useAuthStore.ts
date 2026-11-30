@@ -99,9 +99,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setLanguage: async (language) => {
+    await i18n.changeLanguage(language).catch(() => {});
     set({ language });
-    await AsyncStorage.setItem(LANG_KEY, language);
-    await i18n.changeLanguage(language);
+    await AsyncStorage.setItem(LANG_KEY, language).catch(() => {});
     if (get().accessToken) {
       try {
         const user = await api.patch<User>('/me', { language });

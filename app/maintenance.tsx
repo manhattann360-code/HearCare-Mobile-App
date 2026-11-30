@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import {
@@ -14,6 +15,7 @@ import {
 
 export default function MaintenanceScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { message } = useLocalSearchParams<{ message?: string }>();
@@ -27,10 +29,10 @@ export default function MaintenanceScreen() {
         HearCare Tanzania
       </Text>
       <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
-        {message || 'We are improving HearCare. Please try again soon.'}
+        {message || t('common.maintenanceBody')}
       </Text>
       <Button
-        label="Try again"
+        label={t('common.tryAgain')}
         onPress={() => router.replace('/')}
         style={{ width: '100%' }}
       />

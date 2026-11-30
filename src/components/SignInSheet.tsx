@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '@/api/client';
 import type { User } from '@/api/types';
@@ -20,6 +21,7 @@ export function SignInSheet({
   onClose: () => void;
   onSignedIn: () => void;
 }) {
+  const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const setSession = useAuthStore((s) => s.setSession);
@@ -68,7 +70,7 @@ export function SignInSheet({
 
   const verify = async () => {
     if (code.trim().length < 4) {
-      setError('Enter the 6-digit code');
+      setError(t('auth.otpInvalid'));
       return;
     }
     setError('');
@@ -131,6 +133,15 @@ export function SignInSheet({
             </Text>
           </Pressable>
           <Button label={t('auth.sendCode')} loading={loading} onPress={sendOtp} />
+          <Button
+            label={t('specialist.entryShort')}
+            variant="ghost"
+            icon="medical_services"
+            onPress={() => {
+              resetAndClose();
+              router.push('/specialist/register');
+            }}
+          />
         </View>
       ) : (
         <View style={{ gap: 14 }}>
@@ -146,7 +157,7 @@ export function SignInSheet({
               }}
             >
               <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
-                Dev SMS code: {devHint}
+                {t('auth.devSmsCode', { code: devHint })}
               </Text>
             </View>
           )}

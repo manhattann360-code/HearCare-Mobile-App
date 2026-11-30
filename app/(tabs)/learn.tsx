@@ -213,7 +213,8 @@ export default function LearnHubScreen() {
                     )}
                     <View style={{ flex: 1, gap: 4 }}>
                       <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
-                        {a.tag.toUpperCase()} · {t('home.minRead', { count: a.readMinutes })}
+                        {t(`learn.tags.${a.tag}`, { defaultValue: a.tag }).toUpperCase()} ·{' '}
+                        {t('home.minRead', { count: a.readMinutes })}
                       </Text>
                       <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                         {a.title}

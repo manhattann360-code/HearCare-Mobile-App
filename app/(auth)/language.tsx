@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,6 +27,10 @@ export default function LanguageWelcomeScreen() {
   const completeOnboarding = useAuthStore((s) => s.completeOnboarding);
   const [selected, setSelected] = useState<Lang>(current);
 
+  useEffect(() => {
+    setSelected(current);
+  }, [current]);
+
   const pick = async (lang: Lang) => {
     setSelected(lang);
     await setLanguage(lang);
@@ -42,6 +46,12 @@ export default function LanguageWelcomeScreen() {
     await setLanguage(selected);
     await completeOnboarding();
     router.push('/(auth)/phone');
+  };
+
+  const onRegisterSpecialist = async () => {
+    await setLanguage(selected);
+    await completeOnboarding();
+    router.push('/specialist/register');
   };
 
   return (
@@ -88,12 +98,33 @@ export default function LanguageWelcomeScreen() {
         </View>
 
         <View style={{ gap: 12, marginTop: 'auto', paddingTop: 16 }}>
-          <Button label={`${t('common.continue')} / Endelea`} onPress={() => void onContinue()} />
+          <Button label={t('common.continue')} onPress={() => void onContinue()} />
           <Button
             label={t('auth.signInPhone')}
             variant="secondary"
             onPress={() => void onSignIn()}
           />
+          <Pressable
+            onPress={() => void onRegisterSpecialist()}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.specialistBanner,
+              pressed && { borderColor: colors.primary },
+            ]}
+          >
+            <View style={styles.specialistIconBox}>
+              <AppIcon name="medical_services" size={20} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
+                {t('specialist.entryTitle')}
+              </Text>
+              <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
+                {t('specialist.entrySub')}
+              </Text>
+            </View>
+            <AppIcon name="chevron_right" size={20} color={colors.primary} />
+          </Pressable>
           <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
             {t('auth.guestNote')}
           </Text>
@@ -152,5 +183,24 @@ const createStyles = (colors: ThemeColors) =>
     radioActive: {
       borderColor: colors.primary,
       backgroundColor: colors.primary,
+    },
+    specialistBanner: {
+      minHeight: 60,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.default,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      padding: SPACING.md,
+    },
+    specialistIconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });

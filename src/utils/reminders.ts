@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import * as Calendar from 'expo-calendar';
 import { Platform } from 'react-native';
 import type { Appointment } from '@/api/types';
+import i18n from '@/i18n';
 import { formatEatTime } from './time';
 
 const REMINDER_KEY_PREFIX = 'hearcare_notif_ids:';
@@ -89,7 +90,7 @@ export async function cancelAppointmentReminders(appointmentId: string) {
   }
 }
 
-export async function addAppointmentToCalendar(appt: Appointment): Promise<boolean> {
+export async function addAppointmentToCalendar(appt: Appointment, lang: 'en' | 'sw' = 'en'): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   const { status } = await Calendar.requestCalendarPermissionsAsync();
   if (status !== 'granted') return false;
@@ -105,7 +106,11 @@ export async function addAppointmentToCalendar(appt: Appointment): Promise<boole
     startDate: new Date(appt.startAt),
     endDate: new Date(appt.endAt),
     location: [appt.clinic.name, appt.clinic.addressLine].filter(Boolean).join(', '),
-    notes: `Audiologist: ${appt.audiologist.name}\nClinic: ${appt.clinic.name}\nPlease arrive 15 minutes early.`,
+    notes: i18n.t('booking.calendarNotes', {
+      audiologist: appt.audiologist.name,
+      clinic: appt.clinic.name,
+      lng: lang,
+    }),
   });
   return true;
 }

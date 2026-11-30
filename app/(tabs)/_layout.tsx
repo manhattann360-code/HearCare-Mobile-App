@@ -20,7 +20,15 @@ const TAB_ICONS: Record<string, { default: string; active: string }> = {
   learn: { default: 'menu_book', active: 'menu_book' },
 };
 
+const TAB_LABEL_KEYS: Record<string, string> = {
+  index: 'tabs.home',
+  doctors: 'tabs.doctors',
+  bookings: 'tabs.bookings',
+  learn: 'tabs.learn',
+};
+
 function ClinicalTabBar({ state, descriptors, navigation }: any) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 8);
   const { colors } = useTheme();
@@ -30,8 +38,10 @@ function ClinicalTabBar({ state, descriptors, navigation }: any) {
     <View style={[styles.bar, { paddingBottom: bottomPad }]}>
       {state.routes.map((route: any, index: number) => {
         const { options } = descriptors[route.key];
-        const label =
-          typeof options.tabBarLabel === 'string'
+        const key = TAB_LABEL_KEYS[route.name];
+        const label = key
+          ? t(key)
+          : typeof options.tabBarLabel === 'string'
             ? options.tabBarLabel
             : options.title ?? route.name;
         const focused = state.index === index;

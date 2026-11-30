@@ -204,6 +204,7 @@ export interface ScreeningQuestionsData {
 
 export interface ScreeningEvaluationResult {
   id: string;
+  testType?: 'questionnaire' | 'audiometry';
   totalScore: number;
   maxScore: number;
   result: 'pass' | 'refer';
@@ -213,6 +214,31 @@ export interface ScreeningEvaluationResult {
   recommendations: string[];
   completedAt: string;
   canBookDirectly: boolean;
+  profile?: {
+    name: string;
+    age: number | null;
+    relation: 'self' | 'family' | 'child';
+  } | null;
+  audiometry?: import('@/screening/types').AudiometryData | null;
+}
+
+export interface PassportScreeningItem {
+  id: string;
+  testType?: 'questionnaire' | 'audiometry';
+  result: 'pass' | 'refer';
+  totalScore: number;
+  maxScore?: number;
+  severity: string;
+  hasRedFlags?: boolean;
+  completedAt: string;
+  recommendations?: string[];
+  disclaimer?: string;
+  profile?: {
+    name: string;
+    age: number | null;
+    relation: 'self' | 'family' | 'child';
+  } | null;
+  audiometry?: import('@/screening/types').AudiometryData | null;
 }
 
 export interface PassportData {
@@ -220,20 +246,24 @@ export interface PassportData {
   holderName: string;
   phone: string;
   totalScreenings: number;
-  latestScreening: {
-    id: string;
-    result: 'pass' | 'refer';
-    totalScore: number;
-    completedAt: string;
-    recommendations: string[];
-  } | null;
-  screeningHistory: {
-    id: string;
-    result: 'pass' | 'refer';
-    totalScore: number;
-    severity: string;
-    completedAt: string;
-  }[];
+  latestScreening: PassportScreeningItem | null;
+  screeningHistory: PassportScreeningItem[];
   appointments: Appointment[];
   medicalNotice: string;
+}
+
+export interface WeeklyHour {
+  dayOfWeek: number; // 0 = Sunday .. 6 = Saturday
+  start: string;
+  end: string;
+}
+
+export interface SpecialistApplicationResponse {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  name: string;
+  title: string;
+  facilityName: string;
+  contactPhone: string;
+  createdAt: string;
 }

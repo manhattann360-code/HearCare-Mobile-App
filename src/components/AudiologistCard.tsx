@@ -101,7 +101,12 @@ export function AudiologistCard({
           <Pill key={s.id} label={s.name} tone="neutral" />
         ))}
         {item.acceptsInsurance.length > 0 && (
-          <Pill label={item.acceptsInsurance.join(' · ')} tone="neutral" />
+          <Pill
+            label={item.acceptsInsurance
+              .map((ins) => (ins === 'Cash' ? t('find.insuranceCash') : ins))
+              .join(' · ')}
+            tone="neutral"
+          />
         )}
       </View>
 
@@ -127,7 +132,7 @@ export function AudiologistCard({
         <Pressable
           onPress={onCall}
           accessibilityRole="button"
-          accessibilityLabel={`Call ${item.clinic.name}`}
+          accessibilityLabel={t('find.callClinicName', { name: item.clinic.name })}
           style={({ pressed }) => [styles.callBtn, pressed && { backgroundColor: colors.surfaceVariant }]}
         >
           <AppIcon name="call" size={22} color={colors.onSurface} />

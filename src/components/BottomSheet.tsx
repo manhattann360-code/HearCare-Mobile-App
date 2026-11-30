@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import {
   RADIUS,
   SPACING,
@@ -32,6 +33,7 @@ export function BottomSheet({
   right?: ReactNode;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
@@ -41,7 +43,7 @@ export function BottomSheet({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}
       >
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close sheet" />
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('common.close')} />
         <View style={styles.sheet}>
           <View style={styles.handle} />
           {(title || right) && (
@@ -53,7 +55,7 @@ export function BottomSheet({
               <Pressable
                 onPress={onClose}
                 accessibilityRole="button"
-                accessibilityLabel="Close"
+                accessibilityLabel={t('common.close')}
                 style={styles.closeBtn}
               >
                 <AppIcon name="close" size={22} color={colors.onSurface} />

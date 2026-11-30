@@ -30,7 +30,7 @@ export default function MyBookingsScreen() {
   const [scope, setScope] = useState<'upcoming' | 'past'>('upcoming');
 
   const query = useQuery({
-    queryKey: ['appointments', scope, accessToken],
+    queryKey: ['appointments', scope, accessToken, lang],
     queryFn: () => api.get<Appointment[]>('/appointments', { scope }),
     enabled: !!accessToken,
   });

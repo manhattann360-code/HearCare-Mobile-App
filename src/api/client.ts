@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import i18n from '@/i18n';
 
 function resolveApiOrigin(): string {
   const raw = process.env.EXPO_PUBLIC_API_URL?.trim() ?? '';
@@ -67,6 +68,23 @@ export function registerApiAuthHooks(next: AuthHooks) {
 }
 
 let refreshPromise: Promise<string | null> | null = null;
+const DEFAULT_TIMEOUT_MS = 4000;
+const NETWORK_WARN_THROTTLE_MS = 8000;
+const lastNetworkWarnByEndpoint = new Map<string, number>();
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function refreshAccessToken(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
@@ -74,11 +92,15 @@ async function refreshAccessToken(): Promise<string | null> {
     const rt = hooks.getRefreshToken();
     if (!rt) return null;
     try {
-      const res = await fetch(`${API_BASE}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ refreshToken: rt }),
-      });
+      const res = await fetchWithTimeout(
+        `${API_BASE}/auth/refresh`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ refreshToken: rt }),
+        },
+        3000,
+      );
       if (!res.ok) {
         await hooks.onAuthFailed();
         return null;
@@ -110,7 +132,14 @@ function buildUrl(path: string, query?: Query): string {
 async function rawRequest(
   method: string,
   path: string,
-  opts: { query?: Query; body?: unknown; headers?: Record<string, string>; retryAuth?: boolean } = {},
+  opts: {
+    query?: Query;
+    body?: unknown;
+    formData?: FormData;
+    headers?: Record<string, string>;
+    retryAuth?: boolean;
+    timeoutMs?: number;
+  } = {},
 ): Promise<any> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -119,22 +148,39 @@ async function rawRequest(
   };
   const token = hooks.getAccessToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (opts.body !== undefined && !opts.formData) headers['Content-Type'] = 'application/json';
 
   let res: Response;
   let url = `${API_BASE}${path}`;
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   try {
     url = buildUrl(path, opts.query);
-    res = await fetch(url, {
-      method,
-      headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    });
+    res = await fetchWithTimeout(
+      url,
+      {
+        method,
+        headers,
+        body: opts.formData ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
+      },
+      timeoutMs,
+    );
   } catch (err) {
     if (__DEV__) {
-      console.warn('[HearCare API] Network error:', method, url, err);
+      const warnKey = `${method} ${path}`;
+      const now = Date.now();
+      const lastWarnAt = lastNetworkWarnByEndpoint.get(warnKey) ?? 0;
+      if (now - lastWarnAt > NETWORK_WARN_THROTTLE_MS) {
+        lastNetworkWarnByEndpoint.set(warnKey, now);
+        const errName = err instanceof Error ? err.name : typeof err;
+        const errMessage = err instanceof Error ? err.message : String(err);
+        const isTimeout = errName === 'AbortError' || /abort|timed?\s*out/i.test(errMessage);
+        const reason = isTimeout ? `Timeout after ${timeoutMs}ms` : 'Connection failure';
+        console.warn(
+          `[HearCare API] ${reason} on ${method} ${path} (${url}) — ${errName}: ${errMessage}`,
+        );
+      }
     }
-    throw new ApiError(0, 'NETWORK', 'Could not connect. Please check your internet connection.');
+    throw new ApiError(0, 'NETWORK', i18n.t('common.networkError'));
   }
 
   if (res.status === 401 && opts.retryAuth !== false && !path.startsWith('/auth/')) {
@@ -159,7 +205,7 @@ async function rawRequest(
     throw new ApiError(
       res.status,
       err?.code || 'SERVER_ERROR',
-      err?.message || 'Something went wrong. Please try again.',
+      err?.message || i18n.t('common.errorBody'),
       err?.details,
     );
   }
@@ -174,8 +220,12 @@ export const api = {
   list: async <T>(path: string, query?: Query): Promise<{ data: T[]; meta?: { page: number; limit: number; total: number; unread?: number } }> => {
     return rawRequest('GET', path, { query });
   },
-  post: async <T>(path: string, body?: unknown, headers?: Record<string, string>): Promise<T> => {
-    const res = await rawRequest('POST', path, { body: body ?? {}, headers });
+  post: async <T>(path: string, body?: unknown, headers?: Record<string, string>, timeoutMs?: number): Promise<T> => {
+    const res = await rawRequest('POST', path, { body: body ?? {}, headers, timeoutMs });
+    return res && typeof res === 'object' && 'data' in res ? (res.data as T) : (res as T);
+  },
+  postForm: async <T>(path: string, formData: FormData, headers?: Record<string, string>): Promise<T> => {
+    const res = await rawRequest('POST', path, { formData, headers });
     return res && typeof res === 'object' && 'data' in res ? (res.data as T) : (res as T);
   },
   patch: async <T>(path: string, body?: unknown): Promise<T> => {

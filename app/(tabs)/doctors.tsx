@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
-import type { AppConfig, AudiologistSummary } from '@/api/types';
+import type { AppConfig, AudiologistSummary, Service } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useBookingStore, type FindFilters } from '@/store/useBookingStore';
 import { openPhone } from '@/utils/time';
@@ -41,6 +41,31 @@ export default function DoctorsTabScreen() {
   const [contactTarget, setContactTarget] = useState<{ name: string; phone: string } | null>(null);
 
   const cfg = useQuery({ queryKey: ['config'], queryFn: () => api.get<AppConfig>('/config') });
+
+  const servicesQuery = useQuery({
+    queryKey: ['services', lang],
+    queryFn: () => api.get<Service[]>('/services'),
+    enabled: !!filters.serviceId,
+  });
+
+  const activeServiceLabel =
+    (filters.serviceId && servicesQuery.data?.find((s) => s.id === filters.serviceId)?.name) ||
+    filters.serviceName;
+
+  const availabilityLabel = (val: NonNullable<FindFilters['availability']>) => {
+    if (val === 'today') return t('find.today');
+    if (val === 'tomorrow') return t('find.tomorrow');
+    if (val === 'week') return t('find.thisWeek');
+    return val;
+  };
+
+  const genderLabel = (val: NonNullable<FindFilters['gender']>) => {
+    if (val === 'female') return t('find.female');
+    if (val === 'male') return t('find.male');
+    return val;
+  };
+
+  const insuranceLabel = (ins: string) => (ins === 'Cash' ? t('find.insuranceCash') : ins);
 
   const list = useQuery({
     queryKey: ['audiologists', filters, lang],
@@ -104,7 +129,7 @@ export default function DoctorsTabScreen() {
 
         {/* Active filter chips */}
         {(filters.regionName ||
-          filters.serviceName ||
+          activeServiceLabel ||
           filters.insurance ||
           filters.availability ||
           filters.language ||
@@ -118,23 +143,23 @@ export default function DoctorsTabScreen() {
                 onPress={() => setFilters({ regionId: undefined, regionName: undefined })}
               />
             )}
-            {!!filters.serviceName && (
+            {!!activeServiceLabel && (
               <Chip
-                label={filters.serviceName}
+                label={activeServiceLabel}
                 trailingIcon="close"
                 onPress={() => setFilters({ serviceId: undefined, serviceName: undefined })}
               />
             )}
             {!!filters.insurance && (
               <Chip
-                label={filters.insurance}
+                label={insuranceLabel(filters.insurance)}
                 trailingIcon="close"
                 onPress={() => setFilters({ insurance: undefined })}
               />
             )}
             {!!filters.availability && (
               <Chip
-                label={filters.availability}
+                label={availabilityLabel(filters.availability)}
                 trailingIcon="close"
                 onPress={() => setFilters({ availability: '' })}
               />
@@ -148,7 +173,7 @@ export default function DoctorsTabScreen() {
             )}
             {!!filters.gender && (
               <Chip
-                label={filters.gender}
+                label={genderLabel(filters.gender)}
                 trailingIcon="close"
                 onPress={() => setFilters({ gender: '' })}
               />
@@ -219,6 +244,28 @@ export default function DoctorsTabScreen() {
             ))}
           </View>
         )}
+
+        <Pressable
+          onPress={() => router.push('/specialist/register')}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.joinCard,
+            pressed && { borderColor: colors.primary },
+          ]}
+        >
+          <View style={styles.joinIcon}>
+            <AppIcon name="medical_services" size={22} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+              {t('specialist.entryTitle')}
+            </Text>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+              {t('specialist.entrySub')}
+            </Text>
+          </View>
+          <AppIcon name="chevron_right" size={20} color={colors.primary} />
+        </Pressable>
       </ScrollView>
 
       {/* Filter Bottom Sheet */}
@@ -270,7 +317,7 @@ export default function DoctorsTabScreen() {
             {['NHIF', 'Cash', 'AAR', 'Jubilee'].map((ins) => (
               <Chip
                 key={ins}
-                label={ins}
+                label={insuranceLabel(ins)}
                 selected={draft.insurance === ins}
                 onPress={() => setDraft((d) => ({ ...d, insurance: d.insurance === ins ? '' : ins }))}
               />
@@ -384,5 +431,25 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+    },
+    joinCard: {
+      minHeight: 68,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: colors.primaryContainer,
+      borderRadius: RADIUS.default,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      padding: SPACING.md,
+      marginTop: 4,
+    },
+    joinIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });

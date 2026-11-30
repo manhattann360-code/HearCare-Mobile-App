@@ -27,9 +27,10 @@ export default function NotificationsScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const accessToken = useAuthStore((s) => s.accessToken);
+  const lang = useAuthStore((s) => s.language);
 
   const q = useQuery({
-    queryKey: ['notifications', accessToken],
+    queryKey: ['notifications', accessToken, lang],
     queryFn: () => api.list<AppNotification>('/me/notifications'),
     enabled: !!accessToken,
   });

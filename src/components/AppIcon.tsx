@@ -415,6 +415,32 @@ function renderIcon(name: string, color: string, checkColor: string) {
           <Path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6" {...stroke} />
         </>
       );
+    case 'person_add':
+      return (
+        <>
+          <Circle cx="9" cy="8" r="4" {...stroke} />
+          <Path d="M2 20c0-3.3 3.1-6 7-6s7 2.7 7 6" {...stroke} />
+          <Line x1="19" y1="8" x2="19" y2="14" {...stroke} />
+          <Line x1="16" y1="11" x2="22" y2="11" {...stroke} />
+        </>
+      );
+    case 'photo_camera':
+      return (
+        <>
+          <Path
+            d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
+            {...stroke}
+          />
+          <Circle cx="12" cy="13" r="4" {...stroke} />
+        </>
+      );
+    case 'work':
+      return (
+        <>
+          <Rect x="2" y="7" width="20" height="14" rx="2" {...stroke} />
+          <Path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" {...stroke} />
+        </>
+      );
     case 'school':
       return (
         <>
@@ -487,6 +513,66 @@ function renderIcon(name: string, color: string, checkColor: string) {
           d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
           {...stroke}
         />
+      );
+    case 'mic':
+      return (
+        <>
+          <Rect x="9" y="2" width="6" height="11" rx="3" {...stroke} />
+          <Path d="M19 10v2a7 7 0 0 1-14 0v-2" {...stroke} />
+          <Line x1="12" y1="19" x2="12" y2="22" {...stroke} />
+          <Line x1="8" y1="22" x2="16" y2="22" {...stroke} />
+        </>
+      );
+    case 'mic_off':
+      return (
+        <>
+          <Line x1="2" y1="2" x2="22" y2="22" {...stroke} />
+          <Path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2" {...stroke} />
+          <Path d="M5 10v2a7 7 0 0 0 12 5" {...stroke} />
+          <Path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" {...stroke} />
+          <Path d="M9 9v3a3 3 0 0 0 5.12 2.12" {...stroke} />
+          <Line x1="12" y1="19" x2="12" y2="22" {...stroke} />
+        </>
+      );
+    case 'headphones':
+      return (
+        <>
+          <Path d="M3 18v-6a9 9 0 0 1 18 0v6" {...stroke} />
+          <Path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z" {...stroke} />
+          <Path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" {...stroke} />
+        </>
+      );
+    case 'bluetooth':
+      return (
+        <Path d="M6.5 6.5l11 11L12 22V2l5.5 4.5-11 11" {...stroke} />
+      );
+    case 'pause':
+      return (
+        <>
+          <Rect x="6" y="4" width="4" height="16" rx="1" {...stroke} />
+          <Rect x="14" y="4" width="4" height="16" rx="1" {...stroke} />
+        </>
+      );
+    case 'play_arrow':
+      return (
+        <Path d="M6 4l14 8-14 8V4z" fill={color} {...stroke} />
+      );
+    case 'volume_down':
+      return (
+        <>
+          <Path d="M11 5L6 9H2v6h4l5 4V5z" {...stroke} />
+          <Path d="M15.5 8.5a5 5 0 0 1 0 7" {...stroke} />
+        </>
+      );
+    case 'family_restroom':
+    case 'group':
+      return (
+        <>
+          <Circle cx="9" cy="7" r="3" {...stroke} />
+          <Path d="M3 20v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1" {...stroke} />
+          <Circle cx="17" cy="9" r="2.5" {...stroke} />
+          <Path d="M21 20v-1a3.5 3.5 0 0 0-3-3.45" {...stroke} />
+        </>
       );
     default:
       return <Circle cx="12" cy="12" r="8" {...stroke} />;

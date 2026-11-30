@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, Linking, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import type { ArticleBlock, TextRun } from '@/api/types';
 import {
   FONT,
@@ -44,6 +45,7 @@ function InlineRuns({
 }
 
 export function BlockRenderer({ blocks, scale = 1 }: { blocks: ArticleBlock[]; scale?: number }) {
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
@@ -98,7 +100,7 @@ export function BlockRenderer({ blocks, scale = 1 }: { blocks: ArticleBlock[]; s
                   source={{ uri: b.url }}
                   style={styles.img}
                   resizeMode="cover"
-                  accessibilityLabel={b.caption ?? 'Article illustration'}
+                  accessibilityLabel={b.caption ?? t('learn.articleIllustration')}
                 />
                 {!!b.caption && (
                   <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>

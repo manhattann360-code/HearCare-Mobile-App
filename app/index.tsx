@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/useAuthStore';
 import { HearCareLogo } from '@/components/HearCareLogo';
 import {
@@ -14,6 +15,7 @@ import {
 
 export default function SplashScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { colors, cardShadow } = useTheme();
   const styles = useThemedStyles(createStyles);
   const hydrated = useAuthStore((s) => s.hydrated);
@@ -44,10 +46,7 @@ export default function SplashScreen() {
         </View>
         <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground }]}>HearCare</Text>
         <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, textAlign: 'center' }]}>
-          Hearing care, closer to you
-        </Text>
-        <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onPrimaryContainer, textAlign: 'center' }]}>
-          Huduma ya kusikia karibu nawe
+          {t('common.tagline')}
         </Text>
       </View>
       <View style={styles.footer}>
