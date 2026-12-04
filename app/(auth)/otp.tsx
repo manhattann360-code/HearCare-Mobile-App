@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '@/api/client';
-import type { User } from '@/api/types';
+import type { SpecialistMe, User } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
 import { TopBar } from '@/components/TopBar';
 import { Button } from '@/components/Button';
@@ -25,6 +26,7 @@ export default function OtpVerifyScreen() {
     redirectTo?: string;
   }>();
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const { colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const setSession = useAuthStore((s) => s.setSession);
@@ -57,7 +59,24 @@ export default function OtpVerifyScreen() {
       }>('/auth/verify-otp', { phone, code: code.trim() });
 
       await setSession(res.accessToken, res.refreshToken, res.user);
-      if (res.isNewUser && !res.user.name) {
+      const spMe = await queryClient
+        .fetchQuery({
+          queryKey: ['specialist-me', res.accessToken],
+          queryFn: () => api.get<SpecialistMe>('/specialist/me'),
+        })
+        .catch(() => null);
+      const isSp = Boolean(spMe && spMe.state !== 'none');
+      const isPatientOnlyRedirect = Boolean(
+        redirectTo &&
+          (redirectTo.startsWith('/(tabs)/bookings') ||
+            redirectTo.startsWith('/(tabs)/doctors') ||
+            redirectTo.startsWith('/find') ||
+            redirectTo.startsWith('/screening')),
+      );
+
+      if (isSp) {
+        router.replace((isPatientOnlyRedirect ? '/(tabs)/specialist' : redirectTo || '/(tabs)') as any);
+      } else if (res.isNewUser && !res.user.name) {
         router.replace({
           pathname: '/(auth)/profile-setup',
           params: { redirectTo: redirectTo ?? '' },

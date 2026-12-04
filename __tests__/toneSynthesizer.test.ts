@@ -144,4 +144,52 @@ describe('toneSynthesizer', () => {
     expect(unloadAsync).toHaveBeenCalled();
     jest.dontMock('expo-av');
   });
+
+  it('skips Audio.setAudioModeAsync when preserveRecording is true, and resets it when false', async () => {
+    jest.resetModules();
+    const setAudioModeAsync = jest.fn().mockResolvedValue(undefined);
+    const unloadAsync = jest.fn().mockResolvedValue(undefined);
+    const setStatusAsync = jest.fn().mockResolvedValue(undefined);
+
+    jest.doMock('expo-av', () => ({
+      Audio: {
+        setAudioModeAsync,
+        Sound: {
+          createAsync: jest.fn().mockResolvedValue({
+            sound: {
+              unloadAsync,
+              setStatusAsync,
+            },
+          }),
+        },
+      },
+    }));
+
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const isolatedSynth = require('@/screening/toneSynthesizer') as typeof import('@/screening/toneSynthesizer');
+
+    await isolatedSynth.playClinicalTone({
+      frequency: 1000,
+      dbHl: 25,
+      ear: 'left',
+      profile: 'in_ear_wired',
+      preserveRecording: true,
+    });
+    expect(setAudioModeAsync).not.toHaveBeenCalled();
+
+    await isolatedSynth.playClinicalTone({
+      frequency: 1000,
+      dbHl: 25,
+      ear: 'left',
+      profile: 'in_ear_wired',
+    });
+    expect(setAudioModeAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowsRecordingIOS: false,
+      }),
+    );
+
+    await isolatedSynth.stopActiveTone();
+    jest.dontMock('expo-av');
+  });
 });

@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { ArticleDetail, ArticleSummary, Topic } from '@/api/types';
+import { useSpecialistMode } from '@/hooks/useSpecialistMode';
 import { useAuthStore } from '@/store/useAuthStore';
 import { getOfflineArticles, removeOfflineArticle } from '@/utils/offlineArticles';
 import { AppIcon } from '@/components/AppIcon';
@@ -27,6 +28,7 @@ export default function LearnHubScreen() {
   const { colors, cardShadow } = useTheme();
   const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
+  const { isSpecialist } = useSpecialistMode();
   const [tab, setTab] = useState<'all' | 'saved'>('all');
   const [search, setSearch] = useState('');
   const [offlineSaved, setOfflineSaved] = useState<ArticleDetail[]>([]);
@@ -232,22 +234,24 @@ export default function LearnHubScreen() {
             </View>
 
             {/* Bottom CTA Card */}
-            <Card soft style={{ gap: 8 }}>
-              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                {t('learn.ctaTitle')}
-              </Text>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onPrimaryContainer }]}>
-                {t('learn.ctaBody')}
-              </Text>
-              <Pressable
-                onPress={() => router.push('/find/location')}
-                style={{ minHeight: 44, justifyContent: 'center' }}
-              >
-                <Text style={[TYPOGRAPHY.labelLg, { color: colors.primary }]}>
-                  {t('home.findTitle')} →
+            {!isSpecialist && (
+              <Card soft style={{ gap: 8 }}>
+                <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                  {t('learn.ctaTitle')}
                 </Text>
-              </Pressable>
-            </Card>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onPrimaryContainer }]}>
+                  {t('learn.ctaBody')}
+                </Text>
+                <Pressable
+                  onPress={() => router.push('/find/location')}
+                  style={{ minHeight: 44, justifyContent: 'center' }}
+                >
+                  <Text style={[TYPOGRAPHY.labelLg, { color: colors.primary }]}>
+                    {t('home.findTitle')} →
+                  </Text>
+                </Pressable>
+              </Card>
+            )}
           </>
         )}
       </ScrollView>

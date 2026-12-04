@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import React from 'react';
+import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -14,8 +14,13 @@ import {
   formatClinicalShareReport,
   getHeadphoneProfileLabel,
   getWhoGradeLabel,
+  resolveEarEvaluations,
 } from '@/screening/clinicalGrading';
-import type { AudiometryEvaluationResult } from '@/screening/types';
+import type {
+  AudiometryEvaluationResult,
+  EarHearingGrade,
+  EarScreeningOutcome,
+} from '@/screening/types';
 import {
   RADIUS,
   SPACING,
@@ -34,8 +39,6 @@ export default function ScreeningResultsScreen() {
   const setFilters = useBookingStore((s) => s.setFilters);
   const lang = useAuthStore((s) => s.language);
 
-  const [showSpeechBanana, setShowSpeechBanana] = useState(true);
-
   let resultData: any = {};
   try {
     if (params.resultData) {
@@ -52,6 +55,12 @@ export default function ScreeningResultsScreen() {
   const recommendations: string[] = resultData.recommendations ?? [];
   const profileName: string | undefined = resultData.profile?.name;
   const profileAge: number | null | undefined = resultData.profile?.age;
+
+  const earEval = isAudiometry ? resolveEarEvaluations(audiometry, hasRedFlags) : null;
+  const needsReferral =
+    isAudiometry && !hasRedFlags && earEval
+      ? earEval.rightResult === 'refer' || earEval.leftResult === 'refer'
+      : !isPass;
 
   const handleBookAudiologist = () => {
     setFilters({ serviceName: t('screening.referralServiceName') });
@@ -71,70 +80,193 @@ export default function ScreeningResultsScreen() {
     }
   };
 
+  const renderEarResultCard = (opts: {
+    earCode: 'R' | 'L';
+    earLabel: string;
+    accentColor: string;
+    outcome: EarScreeningOutcome;
+    pta4: number;
+    grade: EarHearingGrade;
+  }) => {
+    const earPassed = opts.outcome === 'pass';
+    const badgeBg = earPassed ? colors.successContainerStrong : colors.warningContainerStrong;
+    const badgeFg = earPassed ? colors.onSuccessContainer : colors.onWarningContainer;
+    const badgeLabel = earPassed ? t('screening.earPassBadge') : t('screening.earReferBadge');
+    const gradeLabel = getWhoGradeLabel(opts.grade, lang);
+    const meaningText = earPassed
+      ? t('screening.earPassMeaning')
+      : t('screening.earReferMeaning', { pta4: opts.pta4, grade: gradeLabel });
+    const recommendationText = earPassed
+      ? t('screening.earPassRecommendation')
+      : t('screening.earReferRecommendation');
+
+    return (
+      <Card
+        key={opts.earCode}
+        style={[
+          styles.earResultCard,
+          { borderLeftColor: opts.accentColor },
+        ]}
+      >
+        <View style={styles.earCardHeader}>
+          <View style={styles.earTitleRow}>
+            <View style={[styles.earBadgeDot, { backgroundColor: opts.accentColor }]}>
+              <Text style={[styles.earBadgeLetter, { color: colors.onPrimary }]}>
+                {opts.earCode}
+              </Text>
+            </View>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+              {opts.earLabel}
+            </Text>
+          </View>
+
+          <View style={[styles.statusPill, { backgroundColor: badgeBg }]}>
+            <AppIcon
+              name={earPassed ? 'check_circle' : 'warning'}
+              size={16}
+              color={badgeFg}
+            />
+            <Text style={[TYPOGRAPHY.labelSm, { color: badgeFg }]}>
+              {badgeLabel}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.ptaValueBlock}>
+          <Text style={[TYPOGRAPHY.headlineLg, styles.tabularNums, { color: colors.onSurface }]}>
+            {opts.pta4} dB HL
+          </Text>
+          <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
+            {t('screening.ptaAverageLabel')}
+          </Text>
+        </View>
+
+        <View style={styles.gradePillRow}>
+          <View style={styles.gradePill}>
+            <Text style={[TYPOGRAPHY.labelMd, styles.tabularNums, { color: colors.onPrimaryContainer }]}>
+              {gradeLabel}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.earDetailsBlock}>
+          <View style={styles.earDetailSection}>
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
+              {t('screening.earMeaningLabel')}
+            </Text>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+              {meaningText}
+            </Text>
+          </View>
+
+          <View style={styles.earDetailSection}>
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
+              {t('screening.earRecommendationLabel')}
+            </Text>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+              {recommendationText}
+            </Text>
+          </View>
+        </View>
+      </Card>
+    );
+  };
+
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={t('screening.resultsTitle')} />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        {/* Result Hero Banner */}
-        <Card
-          style={[
-            styles.heroCard,
-            isPass ? styles.passBorder : styles.referBorder,
-          ]}
-        >
-          <View
+        {isAudiometry && !hasRedFlags && earEval ? (
+          <>
+            {/* Profile & Section Header */}
+            <View style={styles.summaryHeader}>
+              {!!profileName && (
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurfaceVariant }]}>
+                  {profileName}
+                  {profileAge ? ` · ${t('screening.ageYears', { age: profileAge })}` : ''}
+                </Text>
+              )}
+              <Text style={[TYPOGRAPHY.headlineMd, { color: colors.onBackground }]}>
+                {t('screening.earSummaryTitle')}
+              </Text>
+            </View>
+
+            {/* Separate Right Ear Result Card */}
+            {renderEarResultCard({
+              earCode: 'R',
+              earLabel: t('screening.rightEar'),
+              accentColor: colors.earRight,
+              outcome: earEval.rightResult,
+              pta4: earEval.rightPta4,
+              grade: earEval.rightGrade,
+            })}
+
+            {/* Separate Left Ear Result Card */}
+            {renderEarResultCard({
+              earCode: 'L',
+              earLabel: t('screening.leftEar'),
+              accentColor: colors.earLeft,
+              outcome: earEval.leftResult,
+              pta4: earEval.leftPta4,
+              grade: earEval.leftGrade,
+            })}
+          </>
+        ) : (
+          /* Urgent Red-Flag or Questionnaire Hero Banner */
+          <Card
             style={[
-              styles.iconCircle,
-              { backgroundColor: isPass ? colors.successContainerStrong : colors.warningContainerStrong },
+              styles.heroCard,
+              isPass ? styles.passBorder : styles.referBorder,
             ]}
           >
-            <AppIcon
-              name={isPass ? 'check_circle' : 'warning'}
-              size={38}
-              color={isPass ? colors.onSuccessContainer : colors.onWarningContainer}
-            />
-          </View>
+            <View
+              style={[
+                styles.iconCircle,
+                { backgroundColor: isPass ? colors.successContainerStrong : colors.warningContainerStrong },
+              ]}
+            >
+              <AppIcon
+                name={isPass ? 'check_circle' : 'warning'}
+                size={38}
+                color={isPass ? colors.onSuccessContainer : colors.onWarningContainer}
+              />
+            </View>
 
-          {!!profileName && (
-            <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurfaceVariant }]}>
-              {profileName}
-              {profileAge ? ` · ${t('screening.ageYears', { age: profileAge })}` : ''}
+            {!!profileName && (
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurfaceVariant }]}>
+                {profileName}
+                {profileAge ? ` · ${t('screening.ageYears', { age: profileAge })}` : ''}
+              </Text>
+            )}
+
+            <Text
+              style={[
+                TYPOGRAPHY.headlineMd,
+                {
+                  color: isPass ? colors.onSuccessContainer : colors.onWarningContainer,
+                  textAlign: 'center',
+                },
+              ]}
+            >
+              {isPass ? t('screening.passTitle') : t('screening.referTitle')}
             </Text>
-          )}
 
-          <Text
-            style={[
-              TYPOGRAPHY.headlineMd,
-              {
-                color: isPass ? colors.onSuccessContainer : colors.onWarningContainer,
-                textAlign: 'center',
-              },
-            ]}
-          >
-            {isPass ? t('screening.passTitle') : t('screening.referTitle')}
-          </Text>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
+              {isPass ? t('screening.passDesc') : t('screening.referDesc')}
+            </Text>
 
-          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
-            {isPass ? t('screening.passDesc') : t('screening.referDesc')}
-          </Text>
-
-          {isAudiometry ? (
-            <View style={styles.gradePill}>
-              <Text style={[TYPOGRAPHY.labelMd, styles.tabularNums, { color: colors.onPrimaryContainer }]}>
-                {getWhoGradeLabel(audiometry.whoGrade, lang)}
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.gradePill}>
-              <Text style={[TYPOGRAPHY.labelMd, styles.tabularNums, { color: colors.onPrimaryContainer }]}>
-                {t('screening.scoreLabel', {
-                  score: resultData.totalScore ?? 0,
-                  max: resultData.maxScore ?? 40,
-                })}
-              </Text>
-            </View>
-          )}
-        </Card>
+            {!isAudiometry && (
+              <View style={styles.gradePill}>
+                <Text style={[TYPOGRAPHY.labelMd, styles.tabularNums, { color: colors.onPrimaryContainer }]}>
+                  {t('screening.scoreLabel', {
+                    score: resultData.totalScore ?? 0,
+                    max: resultData.maxScore ?? 40,
+                  })}
+                </Text>
+              </View>
+            )}
+          </Card>
+        )}
 
         {/* Urgent Red-Flag Alert */}
         {hasRedFlags && (
@@ -160,57 +292,25 @@ export default function ScreeningResultsScreen() {
         {/* 8-Frequency Clinical Audiogram */}
         {isAudiometry && !hasRedFlags && (
           <Card style={{ gap: 12 }}>
-            <View style={styles.sectionRow}>
-              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                {t('screening.audiogramTitle')}
-              </Text>
-              <View style={styles.switchRow}>
-                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
-                  {t('screening.speechZone')}
-                </Text>
-                <Switch
-                  value={showSpeechBanana}
-                  onValueChange={setShowSpeechBanana}
-                  trackColor={{ false: colors.outlineVariant, true: colors.primary }}
-                />
-              </View>
-            </View>
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+              {t('screening.audiogramTitle')}
+            </Text>
 
             <AudiogramChart
               leftThresholds={audiometry.leftThresholds}
               rightThresholds={audiometry.rightThresholds}
               leftNoResponse={audiometry.leftNoResponse}
               rightNoResponse={audiometry.rightNoResponse}
-              showSpeechBanana={showSpeechBanana}
             />
           </Card>
         )}
 
-        {/* Per-Ear PTA4 & Quality Metadata */}
+        {/* Test Quality Metadata */}
         {isAudiometry && !hasRedFlags && (
-          <Card style={{ gap: 12 }}>
+          <Card style={{ gap: 10 }}>
             <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-              {t('screening.earBreakdownTitle')}
+              {t('screening.testQualityTitle')}
             </Text>
-
-            <View style={styles.earRow}>
-              <View style={styles.earBox}>
-                <Text style={[TYPOGRAPHY.labelSm, { color: colors.earLeft }]}>
-                  {t('screening.leftEar')}
-                </Text>
-                <Text style={[TYPOGRAPHY.headlineSm, styles.tabularNums, { color: colors.onSurface }]}>
-                  {audiometry.leftPta4} dB HL
-                </Text>
-              </View>
-              <View style={styles.earBox}>
-                <Text style={[TYPOGRAPHY.labelSm, { color: colors.earRight }]}>
-                  {t('screening.rightEar')}
-                </Text>
-                <Text style={[TYPOGRAPHY.headlineSm, styles.tabularNums, { color: colors.onSurface }]}>
-                  {audiometry.rightPta4} dB HL
-                </Text>
-              </View>
-            </View>
 
             <View style={styles.metaStrip}>
               <Text style={[TYPOGRAPHY.labelSm, styles.tabularNums, { color: colors.onSurfaceVariant }]}>
@@ -257,7 +357,7 @@ export default function ScreeningResultsScreen() {
 
         {/* Actions */}
         <View style={{ gap: 12, marginTop: SPACING.xs }}>
-          {!isPass && (
+          {(needsReferral || hasRedFlags) && (
             <Button
               label={t('screening.bookReferral')}
               onPress={handleBookAudiologist}
@@ -267,7 +367,7 @@ export default function ScreeningResultsScreen() {
 
           {isAudiometry && (
             <Button
-              variant={isPass ? 'primary' : 'secondary'}
+              variant={!needsReferral && !hasRedFlags ? 'primary' : 'secondary'}
               label={t('screening.shareDoctorReport')}
               onPress={() => void handleShareDoctor()}
               icon="share"
@@ -299,6 +399,59 @@ const createStyles = (colors: ThemeColors) =>
       gap: SPACING.md,
       paddingBottom: SPACING.xxl,
     },
+    summaryHeader: {
+      gap: 4,
+    },
+    earResultCard: {
+      borderLeftWidth: 4,
+      gap: 12,
+    },
+    earCardHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    earTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    earBadgeDot: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    earBadgeLetter: {
+      fontWeight: '700',
+      fontSize: 13,
+    },
+    statusPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: RADIUS.full,
+    },
+    ptaValueBlock: {
+      gap: 2,
+    },
+    gradePillRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+    },
+    earDetailsBlock: {
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+      paddingTop: SPACING.sm,
+      gap: SPACING.sm,
+    },
+    earDetailSection: {
+      gap: 2,
+    },
     heroCard: {
       alignItems: 'center',
       gap: 10,
@@ -321,40 +474,12 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     gradePill: {
-      backgroundColor: colors.surface,
-      paddingHorizontal: 14,
+      backgroundColor: colors.primaryContainer,
+      paddingHorizontal: 12,
       paddingVertical: 6,
       borderRadius: RADIUS.full,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      marginTop: 4,
-    },
-    sectionRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
-    },
-    switchRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    earRow: {
-      flexDirection: 'row',
-      gap: 12,
-    },
-    earBox: {
-      flex: 1,
-      backgroundColor: colors.surfaceVariant,
-      borderRadius: RADIUS.md,
-      padding: 12,
-      gap: 4,
     },
     metaStrip: {
-      borderTopWidth: 1,
-      borderTopColor: colors.outlineVariant,
-      paddingTop: 10,
       gap: 4,
     },
     disclaimerBox: {

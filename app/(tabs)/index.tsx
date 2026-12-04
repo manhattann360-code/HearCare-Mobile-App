@@ -1,5 +1,5 @@
-import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -9,21 +9,24 @@ import type {
   AppConfig,
   AppNotification,
   Appointment,
-  ArticleSummary,
   Lang,
   Region,
+  SpecialistAppointment,
 } from '@/api/types';
+import { useSpecialistMode } from '@/hooks/useSpecialistMode';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useBookingStore } from '@/store/useBookingStore';
 import {
   eatDateStr,
   formatEatTime,
   formatShortChipDate,
+  getSupportWhatsappNumber,
   openDirections,
   openWhatsApp,
 } from '@/utils/time';
 import { HearCareLogo } from '@/components/HearCareLogo';
 import { AppIcon } from '@/components/AppIcon';
+import { SkeletonList } from '@/components/StateViews';
 import {
   RADIUS,
   SPACING,
@@ -59,10 +62,18 @@ export default function HomeDashboardScreen() {
   const setFilters = useBookingStore((s) => s.setFilters);
   const todayKey = eatDateStr(new Date());
 
+  const {
+    spState,
+    isSpecialist,
+    isResolvingRole,
+    audiologist: spAud,
+    application: spApp,
+  } = useSpecialistMode();
+
   const upcoming = useQuery({
     queryKey: ['appointments', 'upcoming', accessToken, lang],
     queryFn: () => api.get<Appointment[]>('/appointments', { scope: 'upcoming' }),
-    enabled: !!accessToken,
+    enabled: !!accessToken && !isSpecialist && !isResolvingRole,
   });
 
   const notifs = useQuery({
@@ -79,22 +90,91 @@ export default function HomeDashboardScreen() {
   const regionsQuery = useQuery({
     queryKey: ['regions'],
     queryFn: () => api.get<Region[]>('/regions'),
+    enabled: !isSpecialist && !isResolvingRole,
   });
 
   const tip = useQuery({
     queryKey: ['tip-today', lang],
     queryFn: () => api.get<{ text: string; articleSlug: string | null }>('/tips/today'),
+    enabled: !isSpecialist && !isResolvingRole,
   });
 
-  const featured = useQuery({
-    queryKey: ['articles', 'featured', lang],
-    queryFn: async () =>
-      (await api.list<ArticleSummary>('/articles', { featured: 'true', limit: 1 })).data[0] ?? null,
-  });
+  const [activeTipIdx, setActiveTipIdx] = useState(0);
+
+  const rotatingTips = useMemo(() => {
+    const items: {
+      id: string;
+      category: string;
+      text: string;
+      route: string;
+    }[] = [
+      {
+        id: 'tinnitus',
+        category: t('home.tipCategoryTinnitus'),
+        text: t('home.tipTinnitusText'),
+        route: '/learn/topic/tinnitus',
+      },
+      {
+        id: 'dizziness',
+        category: t('home.tipCategoryDizziness'),
+        text: t('home.tipDizzinessText'),
+        route: '/learn/topic/dizziness-and-balance',
+      },
+      {
+        id: 'ear-care',
+        category: t('home.tipCategoryEarCare'),
+        text: t('home.tipEarCareText'),
+        route: '/(tabs)/learn',
+      },
+    ];
+
+    if (tip.data?.text) {
+      const apiText = tip.data.text.trim();
+      if (apiText && !items.some((item) => item.text === apiText)) {
+        items.unshift({
+          id: 'daily-api',
+          category: t('home.tipCategoryEarCare'),
+          text: apiText,
+          route: tip.data.articleSlug
+            ? `/learn/article/${tip.data.articleSlug}`
+            : '/(tabs)/learn',
+        });
+      }
+    }
+
+    return items;
+  }, [t, tip.data]);
+
+  useEffect(() => {
+    if (rotatingTips.length <= 1) return;
+    const id = setInterval(() => {
+      setActiveTipIdx((prev) => (prev + 1) % rotatingTips.length);
+    }, 15_000);
+    return () => clearInterval(id);
+  }, [rotatingTips.length]);
+
+  const currentTip = rotatingTips[activeTipIdx % rotatingTips.length];
 
   const nextAppt = upcoming.data?.[0] ?? null;
   const unreadCount = notifs.data?.meta?.unread ?? 0;
   const firstName = user?.name?.trim().split(' ')[0];
+  const specialistDisplayName = spAud?.name?.trim() || spApp?.name?.trim() || firstName;
+
+  const spToday = useQuery({
+    queryKey: ['specialist-appointments', accessToken, 'today', lang],
+    queryFn: () => api.get<SpecialistAppointment[]>('/specialist/appointments', { scope: 'today' }),
+    enabled: !!accessToken && spState === 'approved',
+  });
+  const spUpcoming = useQuery({
+    queryKey: ['specialist-appointments', accessToken, 'upcoming', lang],
+    queryFn: () =>
+      api.get<SpecialistAppointment[]>('/specialist/appointments', { scope: 'upcoming' }),
+    enabled: !!accessToken && spState === 'approved',
+  });
+
+  const todayList = spToday.data ?? [];
+  const todayCount = todayList.length;
+  const upcomingCount = spUpcoming.data?.length ?? 0;
 
   const regionPills = (regionsQuery.data?.length ? regionsQuery.data : FALLBACK_REGIONS).slice(
     0,
@@ -111,8 +191,21 @@ export default function HomeDashboardScreen() {
   };
 
   const handleTalkToHearCare = () => {
-    const phone = cfg.data?.supportWhatsapp || '+255712345678';
+    const phone = getSupportWhatsappNumber(cfg.data?.supportWhatsapp);
+    if (!phone) {
+      Alert.alert(t('home.talkToHearCare'), t('home.whatsappNotConfigured'));
+      return;
+    }
     openWhatsApp(phone, t('home.whatsappGreeting'));
+  };
+
+  const handleSpecialistSupport = () => {
+    const phone = getSupportWhatsappNumber(cfg.data?.supportWhatsapp);
+    if (!phone) {
+      Alert.alert(t('specialistPortal.supportTitle'), t('home.whatsappNotConfigured'));
+      return;
+    }
+    openWhatsApp(phone, t('specialistPortal.whatsappGreeting'));
   };
 
   const quickAccessItems = [
@@ -135,21 +228,8 @@ export default function HomeDashboardScreen() {
       icon: 'hearing_aid',
       title: t('home.myHearingAid'),
       desc: t('home.aidDesc'),
-      onPress: () => router.push('/learn/topic/hearing-aids'),
-    },
-    {
-      id: 'tinnitus',
-      icon: 'graphic_eq',
-      title: t('home.tinnitus'),
-      desc: t('home.tinnitusDesc'),
-      onPress: () => router.push('/learn/topic/tinnitus'),
-    },
-    {
-      id: 'dizziness',
-      icon: 'cyclone',
-      title: t('home.dizzinessBalance'),
-      desc: t('home.dizzinessDesc'),
-      onPress: () => router.push('/learn/topic/dizziness-and-balance'),
+      badge: t('home.comingSoon'),
+      onPress: () => router.push('/hearing-aid'),
     },
     {
       id: 'talk',
@@ -253,18 +333,389 @@ export default function HomeDashboardScreen() {
         {/* Greeting */}
         <View style={styles.greetingBlock}>
           <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer }]}>
-            {t('home.kicker')}
+            {isSpecialist ? t('specialistPortal.homeKicker') : t('home.kicker')}
           </Text>
           <Text numberOfLines={1} style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground }]}>
-            {firstName ? t('home.greeting', { name: firstName }) : t('home.greetingGuest')}
+            {isSpecialist
+              ? specialistDisplayName
+                ? t('home.greeting', { name: specialistDisplayName })
+                : t('home.greetingGuest')
+              : firstName
+                ? t('home.greeting', { name: firstName })
+                : t('home.greetingGuest')}
           </Text>
           <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
-            {t('home.subtitle')}
+            {isSpecialist
+              ? spState === 'approved'
+                ? t('specialistPortal.homeSubtitleApproved')
+                : spState === 'rejected'
+                  ? t('specialistPortal.homeSubtitleRejected')
+                  : t('specialistPortal.homeSubtitlePending')
+              : t('home.subtitle')}
           </Text>
         </View>
 
         <View style={styles.main}>
-          {/* 1. Primary Hero Card: Screen My Hearing */}
+          {isResolvingRole ? (
+            <SkeletonList count={2} />
+          ) : isSpecialist ? (
+            <>
+              {/* Specialist-only Home: Approved Practice */}
+              {spState === 'approved' && spAud && (
+                <>
+                  <View style={[styles.spPortalCard, cardShadow]}>
+                    <View style={styles.spPortalHead}>
+                      <View style={styles.specialistBadge}>
+                        <AppIcon name="verified" size={16} color={colors.primary} />
+                        <Text style={[TYPOGRAPHY.labelSm, { color: colors.primary }]}>
+                          {t('specialistPortal.portalBadge')}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.spAvailabilityPill,
+                          {
+                            backgroundColor: spAud.isActive
+                              ? colors.successContainer
+                              : colors.warningContainer,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            TYPOGRAPHY.labelSm,
+                            {
+                              color: spAud.isActive
+                                ? colors.onSuccessContainer
+                                : colors.onWarningContainer,
+                            },
+                          ]}
+                        >
+                          {spAud.isActive
+                            ? t('specialistPortal.acceptingBookings')
+                            : t('specialistPortal.bookingsPaused')}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={{ gap: 2 }}>
+                      <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onSurface }]}>
+                        {spAud.name}
+                      </Text>
+                      <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                        {spAud.title} · {spAud.clinicName}
+                      </Text>
+                    </View>
+
+                    <View style={styles.spStatsRow}>
+                      <View style={styles.spStatBox}>
+                        <Text style={[TYPOGRAPHY.headlineSm, styles.tabularNums, { color: colors.primary }]}>
+                          {todayCount}
+                        </Text>
+                        <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
+                          {t('specialistPortal.todayCountLabel')}
+                        </Text>
+                      </View>
+                      <View style={styles.spStatBox}>
+                        <Text style={[TYPOGRAPHY.headlineSm, styles.tabularNums, { color: colors.primary }]}>
+                          {upcomingCount}
+                        </Text>
+                        <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
+                          {t('specialistPortal.upcomingCountLabel')}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Pressable
+                      onPress={() => router.push('/(tabs)/specialist')}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.spPrimaryBtn,
+                        pressed && { backgroundColor: colors.primaryPressed },
+                      ]}
+                    >
+                      <AppIcon name="calendar_month" size={20} color={colors.onPrimary} />
+                      <Text style={[TYPOGRAPHY.labelLg, { color: colors.onPrimary }]}>
+                        {t('specialistPortal.manageBookingsCta')}
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  {/* Today's Appointments */}
+                  <View style={styles.section}>
+                    <View style={styles.sectionHeaderRow}>
+                      <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
+                        {t('specialistPortal.todayScheduleTitle')}
+                      </Text>
+                      <Pressable
+                        onPress={() => router.push('/(tabs)/specialist')}
+                        accessibilityRole="button"
+                        style={styles.seeAllBtn}
+                      >
+                        <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                          {t('home.seeAll')}
+                        </Text>
+                      </Pressable>
+                    </View>
+
+                    <View style={styles.spListCard}>
+                      {spToday.isLoading ? (
+                        <View style={{ padding: SPACING.md }}>
+                          <SkeletonList count={1} />
+                        </View>
+                      ) : todayList.length === 0 ? (
+                        <View style={styles.spEmptyRow}>
+                          <AppIcon name="calendar_month" size={20} color={colors.onSurfaceVariant} />
+                          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, flex: 1 }]}>
+                            {t('specialistPortal.noAppointmentsToday')}
+                          </Text>
+                        </View>
+                      ) : (
+                        todayList.slice(0, 3).map((appt, idx) => {
+                          const patientLabel =
+                            appt.bookedFor?.type !== 'self' && appt.bookedFor?.name
+                              ? `${appt.bookedFor.name} (${appt.patient.name || appt.patient.phone})`
+                              : appt.patient.name || appt.patient.phone;
+                          const statusLabel =
+                            appt.status === 'completed'
+                              ? t('bookings.statusCompleted')
+                              : appt.status === 'no_show'
+                                ? t('bookings.statusNoShow')
+                                : appt.status === 'cancelled'
+                                  ? t('bookings.statusCancelled')
+                                  : t('bookings.statusConfirmed');
+                          return (
+                            <Pressable
+                              key={appt.id}
+                              onPress={() => router.push('/(tabs)/specialist')}
+                              accessibilityRole="button"
+                              style={({ pressed }) => [
+                                styles.spListRow,
+                                idx > 0 && styles.spRowDivider,
+                                pressed && { backgroundColor: colors.surfaceVariant },
+                              ]}
+                            >
+                              <View style={{ flex: 1, gap: 2 }}>
+                                <Text style={[TYPOGRAPHY.labelMd, styles.tabularNums, { color: colors.primary }]}>
+                                  {formatEatTime(appt.startAt)} EAT
+                                </Text>
+                                <Text numberOfLines={1} style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                                  {patientLabel}
+                                </Text>
+                                <Text numberOfLines={1} style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                                  {appt.serviceName}
+                                </Text>
+                              </View>
+                              <View
+                                style={[
+                                  styles.spStatusBadge,
+                                  {
+                                    backgroundColor:
+                                      appt.status === 'completed'
+                                        ? colors.successContainer
+                                        : appt.status === 'cancelled' || appt.status === 'no_show'
+                                          ? colors.errorContainer
+                                          : colors.primaryContainer,
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    TYPOGRAPHY.labelSm,
+                                    {
+                                      color:
+                                        appt.status === 'completed'
+                                          ? colors.onSuccessContainer
+                                          : appt.status === 'cancelled' || appt.status === 'no_show'
+                                            ? colors.onErrorContainer
+                                            : colors.onPrimaryContainer,
+                                    },
+                                  ]}
+                                >
+                                  {statusLabel}
+                                </Text>
+                              </View>
+                            </Pressable>
+                          );
+                        })
+                      )}
+                    </View>
+                  </View>
+
+                  {/* Clinic Management */}
+                  <View style={styles.section}>
+                    <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
+                      {t('specialistPortal.practiceToolsTitle')}
+                    </Text>
+
+                    <View style={styles.spListCard}>
+                      {[
+                        {
+                          id: 'schedule',
+                          icon: 'schedule',
+                          title: t('specialistPortal.scheduleTitle'),
+                          sub: t('specialistPortal.scheduleRowSub'),
+                          onPress: () => router.push('/specialist/schedule'),
+                        },
+                        {
+                          id: 'profile',
+                          icon: 'person',
+                          title: t('specialistPortal.editProfileTitle'),
+                          sub: t('specialistPortal.profileRowSub'),
+                          onPress: () => router.push('/specialist/profile-edit'),
+                        },
+                        {
+                          id: 'support',
+                          icon: 'support_agent',
+                          title: t('specialistPortal.supportTitle'),
+                          sub: t('specialistPortal.supportSub'),
+                          onPress: handleSpecialistSupport,
+                        },
+                      ].map((row, idx) => (
+                        <Pressable
+                          key={row.id}
+                          onPress={row.onPress}
+                          accessibilityRole="button"
+                          style={({ pressed }) => [
+                            styles.spListRow,
+                            idx > 0 && styles.spRowDivider,
+                            pressed && { backgroundColor: colors.surfaceVariant },
+                          ]}
+                        >
+                          <View style={styles.spRowIconBox}>
+                            <AppIcon name={row.icon} size={22} color={colors.primary} />
+                          </View>
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                              {row.title}
+                            </Text>
+                            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                              {row.sub}
+                            </Text>
+                          </View>
+                          <AppIcon name="chevron_right" size={20} color={colors.onSurfaceVariant} />
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                </>
+              )}
+
+              {/* Specialist-only Home: Pending or Rejected Application */}
+              {(spState === 'pending' || spState === 'rejected') && (
+                <>
+                  <View style={[styles.spPortalCard, cardShadow]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.md }}>
+                      <View
+                        style={[
+                          styles.spStatusIconBox,
+                          {
+                            backgroundColor:
+                              spState === 'rejected'
+                                ? colors.errorContainer
+                                : colors.warningContainer,
+                          },
+                        ]}
+                      >
+                        <AppIcon
+                          name={spState === 'rejected' ? 'error' : 'schedule'}
+                          size={24}
+                          color={
+                            spState === 'rejected'
+                              ? colors.onErrorContainer
+                              : colors.onWarningContainer
+                          }
+                        />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                          {spState === 'rejected'
+                            ? t('specialistPortal.statusRejectedTitle')
+                            : t('specialistPortal.statusPendingTitle')}
+                        </Text>
+                        {!!spApp?.facilityName && (
+                          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                            {spApp.facilityName}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+
+                    <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                      {spState === 'rejected'
+                        ? t('specialistPortal.statusRejectedDesc')
+                        : t('specialistPortal.statusPendingDesc')}
+                    </Text>
+
+                    {spState === 'rejected' && !!spApp?.rejectionReason && (
+                      <View style={styles.spFeedbackBox}>
+                        <Text style={[TYPOGRAPHY.labelSm, { color: colors.error }]}>
+                          {t('specialistPortal.rejectionReasonLabel')}
+                        </Text>
+                        <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>
+                          {spApp.rejectionReason}
+                        </Text>
+                      </View>
+                    )}
+
+                    <Pressable
+                      onPress={() => router.push('/(tabs)/specialist')}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.spPrimaryBtn,
+                        pressed && { backgroundColor: colors.primaryPressed },
+                      ]}
+                    >
+                      <Text style={[TYPOGRAPHY.labelLg, { color: colors.onPrimary }]}>
+                        {t('specialistPortal.viewApplicationStatus')}
+                      </Text>
+                    </Pressable>
+
+                    {spState === 'rejected' && (
+                      <Pressable
+                        onPress={() => router.push('/specialist/register')}
+                        accessibilityRole="button"
+                        style={({ pressed }) => [
+                          styles.spOutlineBtn,
+                          pressed && { borderColor: colors.primary },
+                        ]}
+                      >
+                        <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                          {t('specialistPortal.reapplyBtn')}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+
+                  <View style={styles.spListCard}>
+                    <Pressable
+                      onPress={handleSpecialistSupport}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.spListRow,
+                        pressed && { backgroundColor: colors.surfaceVariant },
+                      ]}
+                    >
+                      <View style={styles.spRowIconBox}>
+                        <AppIcon name="support_agent" size={22} color={colors.primary} />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                          {t('specialistPortal.supportTitle')}
+                        </Text>
+                        <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                          {t('specialistPortal.supportSub')}
+                        </Text>
+                      </View>
+                      <AppIcon name="chevron_right" size={20} color={colors.onSurfaceVariant} />
+                    </Pressable>
+                  </View>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {/* 1. Primary Hero Card: Screen My Hearing */}
           <View style={[styles.heroCard, cardShadow]}>
             <Image source={HERO_IMAGE} style={styles.heroPhoto} resizeMode="cover" />
 
@@ -436,9 +887,18 @@ export default function HomeDashboardScreen() {
                       <AppIcon name={item.icon} size={24} color={colors.onPrimaryContainer} />
                     </View>
                     <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                        {item.title}
-                      </Text>
+                      <View style={styles.qaTitleRow}>
+                        <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                          {item.title}
+                        </Text>
+                        {'badge' in item && item.badge ? (
+                          <View style={styles.comingSoonPill}>
+                            <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
+                              {item.badge}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
                       <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
                         {item.desc}
                       </Text>
@@ -450,8 +910,8 @@ export default function HomeDashboardScreen() {
             </View>
           </View>
 
-          {/* 5. Daily Ear-Care Tip (dismissible per day) */}
-          {tip.data && tipDismissedDay !== todayKey && (
+          {/* 5. Rotating Ear-Care, Tinnitus & Balance Tips (dismissible per day) */}
+          {currentTip && tipDismissedDay !== todayKey && (
             <View style={[styles.tipCard, cardShadow]}>
               <View style={styles.tipHeader}>
                 <View style={styles.tipTitleRow}>
@@ -470,128 +930,114 @@ export default function HomeDashboardScreen() {
                 </Pressable>
               </View>
 
-              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
-                {tip.data.text}
-              </Text>
-
-              <Pressable
-                onPress={() =>
-                  router.push(
-                    tip.data?.articleSlug
-                      ? `/learn/article/${tip.data.articleSlug}`
-                      : '/(tabs)/learn',
-                  )
-                }
-                accessibilityRole="button"
-                style={styles.readMoreLink}
-              >
-                <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
-                  {t('home.readMore')}
+              <View style={styles.tipCategoryPill}>
+                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
+                  {currentTip.category}
                 </Text>
-                <AppIcon name="arrow_forward" size={18} color={colors.primary} />
-              </Pressable>
-            </View>
-          )}
-
-          {/* 6. Featured Guide */}
-          {featured.data && (
-            <View style={styles.section}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
-                  {t('home.featuredGuide')}
-                </Text>
-                <Pressable
-                  onPress={() => router.push('/(tabs)/learn')}
-                  accessibilityRole="button"
-                  style={styles.seeAllBtn}
-                >
-                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
-                    {t('home.seeAll')}
-                  </Text>
-                </Pressable>
               </View>
 
-              <Pressable
-                onPress={() => router.push(`/learn/article/${featured.data!.slug}`)}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.featuredCard,
-                  cardShadow,
-                  pressed && { borderColor: colors.primary },
-                ]}
-              >
-                {featured.data.heroImageUrl ? (
-                  <Image
-                    source={{ uri: featured.data.heroImageUrl }}
-                    style={styles.featuredImg}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View style={[styles.featuredImg, styles.featuredFallback]}>
-                    <AppIcon name="menu_book" size={28} color={colors.primary} />
-                  </View>
-                )}
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text
-                    style={[
-                      TYPOGRAPHY.labelSm,
-                      styles.tabularNums,
-                      { color: colors.onPrimaryContainer },
-                    ]}
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                {currentTip.text}
+              </Text>
+
+              <View style={styles.tipFooterRow}>
+                <Pressable
+                  onPress={() => router.push(currentTip.route as any)}
+                  accessibilityRole="button"
+                  style={styles.readMoreLink}
+                >
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                    {t('home.learnMore')}
+                  </Text>
+                  <AppIcon name="arrow_forward" size={18} color={colors.primary} />
+                </Pressable>
+
+                <View style={styles.tipNavRow}>
+                  <Pressable
+                    onPress={() =>
+                      setActiveTipIdx((prev) => (prev - 1 + rotatingTips.length) % rotatingTips.length)
+                    }
+                    accessibilityRole="button"
+                    style={styles.tipNavBtn}
                   >
-                    {t(`learn.tags.${featured.data.tag}`, {
-                      defaultValue: featured.data.tag,
-                    }).toUpperCase()}{' '}
-                    · {t('home.minRead', { count: featured.data.readMinutes })}
-                  </Text>
-                  <Text numberOfLines={2} style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                    {featured.data.title}
-                  </Text>
-                  {!!featured.data.summary && (
-                    <Text
-                      numberOfLines={2}
-                      style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}
-                    >
-                      {featured.data.summary}
-                    </Text>
-                  )}
+                    <AppIcon name="chevron_left" size={20} color={colors.onSurfaceVariant} />
+                  </Pressable>
+                  <View style={styles.tipDotsRow}>
+                    {rotatingTips.map((item, idx) => {
+                      const active = idx === activeTipIdx % rotatingTips.length;
+                      return (
+                        <Pressable
+                          key={item.id}
+                          onPress={() => setActiveTipIdx(idx)}
+                          accessibilityRole="button"
+                          style={[
+                            styles.tipDot,
+                            active && { backgroundColor: colors.primary, width: 16 },
+                          ]}
+                        />
+                      );
+                    })}
+                  </View>
+                  <Pressable
+                    onPress={() => setActiveTipIdx((prev) => (prev + 1) % rotatingTips.length)}
+                    accessibilityRole="button"
+                    style={styles.tipNavBtn}
+                  >
+                    <AppIcon name="chevron_right" size={20} color={colors.onSurfaceVariant} />
+                  </Pressable>
                 </View>
-              </Pressable>
+              </View>
             </View>
           )}
 
           {/* 7. For Audiologists & ENT Doctors */}
-          <Pressable
-            onPress={() => router.push('/specialist/register')}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.specialistBanner,
-              cardShadow,
-              pressed && { borderColor: colors.primary },
-            ]}
-          >
-            <View style={styles.specialistHeader}>
-              <View style={styles.specialistBadge}>
-                <AppIcon name="medical_services" size={16} color={colors.primary} />
-                <Text style={[TYPOGRAPHY.labelSm, { color: colors.primary }]}>
-                  {t('specialist.homeBadge')}
+          {spState === 'none' && (
+            <View style={[styles.specialistBanner, cardShadow]}>
+              <Pressable
+                onPress={() => router.push('/specialist/register')}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  { gap: SPACING.sm },
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <View style={styles.specialistHeader}>
+                  <View style={styles.specialistBadge}>
+                    <AppIcon name="medical_services" size={16} color={colors.primary} />
+                    <Text style={[TYPOGRAPHY.labelSm, { color: colors.primary }]}>
+                      {t('specialist.homeBadge')}
+                    </Text>
+                  </View>
+                  <AppIcon name="chevron_right" size={20} color={colors.primary} />
+                </View>
+                <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                  {t('specialist.homeTitle')}
                 </Text>
-              </View>
-              <AppIcon name="chevron_right" size={20} color={colors.primary} />
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                  {t('specialist.homeDesc')}
+                </Text>
+                <View style={styles.specialistCta}>
+                  <AppIcon name="person_add" size={18} color={colors.primary} />
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                    {t('specialist.homeCta')}
+                  </Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                onPress={() => router.push('/specialist/status')}
+                accessibilityRole="button"
+                style={styles.spStatusLinkRow}
+              >
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                  {t('specialistPortal.checkStatusLink')}
+                </Text>
+                <AppIcon name="chevron_right" size={18} color={colors.primary} />
+              </Pressable>
             </View>
-            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-              {t('specialist.homeTitle')}
-            </Text>
-            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
-              {t('specialist.homeDesc')}
-            </Text>
-            <View style={styles.specialistCta}>
-              <AppIcon name="person_add" size={18} color={colors.primary} />
-              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
-                {t('specialist.homeCta')}
-              </Text>
-            </View>
-          </Pressable>
+          )}
+            </>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -852,6 +1298,54 @@ const createStyles = (colors: ThemeColors) =>
       minHeight: 44,
       alignSelf: 'flex-start',
     },
+    qaTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    comingSoonPill: {
+      backgroundColor: colors.primaryContainer,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: RADIUS.full,
+    },
+    tipCategoryPill: {
+      alignSelf: 'flex-start',
+      backgroundColor: colors.primaryContainer,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: RADIUS.full,
+    },
+    tipFooterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
+    tipNavRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    tipNavBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tipDotsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    tipDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.outlineVariant,
+    },
     sectionHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -914,5 +1408,121 @@ const createStyles = (colors: ThemeColors) =>
       gap: 6,
       marginTop: 4,
       minHeight: 36,
+    },
+    spPortalCard: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      borderRadius: RADIUS.default,
+      padding: SPACING.lg,
+      gap: SPACING.md,
+    },
+    spPortalHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+      flexWrap: 'wrap',
+    },
+    spAvailabilityPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: RADIUS.full,
+    },
+    spStatsRow: {
+      flexDirection: 'row',
+      gap: SPACING.md,
+    },
+    spStatBox: {
+      flex: 1,
+      backgroundColor: colors.surfaceVariant,
+      borderRadius: RADIUS.md,
+      paddingVertical: SPACING.sm,
+      paddingHorizontal: SPACING.md,
+      gap: 2,
+    },
+    spPrimaryBtn: {
+      minHeight: 52,
+      borderRadius: 14,
+      backgroundColor: colors.primary,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: SPACING.sm,
+      paddingHorizontal: SPACING.lg,
+    },
+    spOutlineBtn: {
+      minHeight: 48,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: SPACING.lg,
+    },
+    spListCard: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outlineVariant,
+      borderRadius: RADIUS.default,
+      overflow: 'hidden',
+    },
+    spListRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+      minHeight: 56,
+      paddingHorizontal: SPACING.lg,
+      paddingVertical: SPACING.md,
+    },
+    spRowDivider: {
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+    },
+    spRowIconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primaryContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    spEmptyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+      minHeight: 56,
+      paddingHorizontal: SPACING.lg,
+      paddingVertical: SPACING.md,
+    },
+    spStatusBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: RADIUS.full,
+    },
+    spFeedbackBox: {
+      backgroundColor: colors.surfaceVariant,
+      borderLeftWidth: 3,
+      borderLeftColor: colors.error,
+      borderRadius: RADIUS.sm,
+      padding: SPACING.md,
+      gap: 4,
+    },
+    spStatusIconBox: {
+      width: 48,
+      height: 48,
+      borderRadius: RADIUS.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    spStatusLinkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: SPACING.sm,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+      minHeight: 44,
     },
   });

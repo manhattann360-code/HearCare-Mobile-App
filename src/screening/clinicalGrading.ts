@@ -4,6 +4,8 @@ import {
   type AudiometryData,
   type AudiometryEvaluationInput,
   type AudiometryEvaluationResult,
+  type EarHearingGrade,
+  type EarScreeningOutcome,
   type EarThresholds,
   type NoiseZone,
   type ReliabilityLevel,
@@ -20,16 +22,88 @@ export function computePta4(thresholds: EarThresholds): number {
   return round1(sum / PTA4_FREQUENCIES.length);
 }
 
+/** Upper threshold (dB HL) for normal hearing screening pass (-10 to 25 dB). */
+const NORMAL_HEARING_MAX_DB = 25;
+
+/** Calibrated screening pass level (-10 to 25 dB HL). */
+export function getWhoScreeningLevelDb(_age: number | null | undefined): number {
+  return NORMAL_HEARING_MAX_DB;
+}
+
+export function classifyEarGrade(pta4: number): EarHearingGrade {
+  if (pta4 <= 25) return 'normal';
+  if (pta4 <= 40) return 'mild';
+  if (pta4 <= 55) return 'moderate';
+  if (pta4 <= 70) return 'moderately_severe';
+  if (pta4 < 90) return 'severe';
+  return 'profound';
+}
+
+export function evaluateEarResult(
+  pta4: number,
+  hasRedFlags = false,
+): EarScreeningOutcome {
+  return !hasRedFlags && pta4 <= NORMAL_HEARING_MAX_DB ? 'pass' : 'refer';
+}
+
+export function resolveEarEvaluations(
+  audiometry: Pick<
+    AudiometryData,
+    | 'leftThresholds'
+    | 'rightThresholds'
+    | 'leftPta4'
+    | 'rightPta4'
+    | 'leftGrade'
+    | 'rightGrade'
+    | 'leftResult'
+    | 'rightResult'
+  >,
+  hasRedFlags = false,
+): {
+  leftPta4: number;
+  rightPta4: number;
+  leftGrade: EarHearingGrade;
+  rightGrade: EarHearingGrade;
+  leftResult: EarScreeningOutcome;
+  rightResult: EarScreeningOutcome;
+} {
+  const leftPta4 = audiometry.leftThresholds
+    ? computePta4(audiometry.leftThresholds)
+    : audiometry.leftPta4;
+  const rightPta4 = audiometry.rightThresholds
+    ? computePta4(audiometry.rightThresholds)
+    : audiometry.rightPta4;
+  const leftGrade = audiometry.leftGrade ?? classifyEarGrade(leftPta4);
+  const rightGrade = audiometry.rightGrade ?? classifyEarGrade(rightPta4);
+  const leftResult =
+    hasRedFlags
+      ? 'refer'
+      : (audiometry.leftResult ?? evaluateEarResult(leftPta4, false));
+  const rightResult =
+    hasRedFlags
+      ? 'refer'
+      : (audiometry.rightResult ?? evaluateEarResult(rightPta4, false));
+
+  return {
+    leftPta4,
+    rightPta4,
+    leftGrade,
+    rightGrade,
+    leftResult,
+    rightResult,
+  };
+}
+
 export function classifyWho2021Grade(
   betterEarPta4: number,
   worseEarPta4: number,
 ): WhoGrade {
-  if (betterEarPta4 < 20 && worseEarPta4 >= 35) return 'unilateral';
-  if (betterEarPta4 < 20) return 'normal';
-  if (betterEarPta4 < 35) return 'mild';
-  if (betterEarPta4 < 50) return 'moderate';
-  if (betterEarPta4 < 65) return 'moderately_severe';
-  if (betterEarPta4 < 80) return 'severe';
+  if (betterEarPta4 <= 25 && worseEarPta4 > 40) return 'unilateral';
+  if (betterEarPta4 <= 25) return 'normal';
+  if (betterEarPta4 <= 40) return 'mild';
+  if (betterEarPta4 <= 55) return 'moderate';
+  if (betterEarPta4 <= 70) return 'moderately_severe';
+  if (betterEarPta4 < 90) return 'severe';
   return 'profound';
 }
 
@@ -65,19 +139,24 @@ export function computeReliability(
 }
 
 export function getWhoGradeLabel(grade: WhoGrade, lang: 'en' | 'sw'): string {
-  const labels: Record<WhoGrade, { en: string; sw: string }> = {
-    normal: { en: 'Normal Hearing (< 20 dB)', sw: 'Usikivu wa Kawaida (< 20 dB)' },
-    unilateral: { en: 'Unilateral Hearing Loss', sw: 'Upungufu wa Sikio Moja' },
-    mild: { en: 'Mild Hearing Loss (20–34 dB)', sw: 'Upungufu Mdogo (20–34 dB)' },
-    moderate: { en: 'Moderate Hearing Loss (35–49 dB)', sw: 'Upungufu wa Wastani (35–49 dB)' },
-    moderately_severe: {
-      en: 'Moderately Severe Loss (50–64 dB)',
-      sw: 'Upungufu Mkubwa Kiasi (50–64 dB)',
-    },
-    severe: { en: 'Severe Hearing Loss (65–79 dB)', sw: 'Upungufu Mkubwa (65–79 dB)' },
-    profound: { en: 'Profound Hearing Loss (80+ dB)', sw: 'Upungufu Mkubwa Sana (80+ dB)' },
+  const profoundLabel = {
+    en: 'Profound Hearing Loss (90+ dB)',
+    sw: 'Upungufu Mkubwa Sana (90+ dB)',
   };
-  return labels[grade][lang];
+  const labels: Record<WhoGrade, { en: string; sw: string }> = {
+    normal: { en: 'Normal Hearing (-10 to 25 dB)', sw: 'Usikivu wa Kawaida (-10 hadi 25 dB)' },
+    unilateral: { en: 'Unilateral Hearing Loss', sw: 'Upungufu wa Sikio Moja' },
+    mild: { en: 'Mild Hearing Loss (26–40 dB)', sw: 'Upungufu Mdogo (26–40 dB)' },
+    moderate: { en: 'Moderate Hearing Loss (41–55 dB)', sw: 'Upungufu wa Wastani (41–55 dB)' },
+    moderately_severe: {
+      en: 'Moderately Severe Hearing Loss (56–70 dB)',
+      sw: 'Upungufu Mkubwa Kiasi (56–70 dB)',
+    },
+    severe: { en: 'Severe Hearing Loss (71–90 dB)', sw: 'Upungufu Mkubwa (71–90 dB)' },
+    profound: profoundLabel,
+    complete: profoundLabel,
+  };
+  return labels[grade]?.[lang] ?? profoundLabel[lang];
 }
 
 export function getHeadphoneProfileLabel(
@@ -112,6 +191,11 @@ export function evaluateAudiometryLocally(
   const hasRedFlags = redFlags.length > 0;
   const leftPta4 = computePta4(leftThresholds);
   const rightPta4 = computePta4(rightThresholds);
+  const leftGrade = classifyEarGrade(leftPta4);
+  const rightGrade = classifyEarGrade(rightPta4);
+  const leftResult = evaluateEarResult(leftPta4, hasRedFlags);
+  const rightResult = evaluateEarResult(rightPta4, hasRedFlags);
+
   const betterEarPta4 = round1(Math.min(leftPta4, rightPta4));
   const worseEarPta4 = round1(Math.max(leftPta4, rightPta4));
   const whoGrade = classifyWho2021Grade(betterEarPta4, worseEarPta4);
@@ -124,21 +208,12 @@ export function evaluateAudiometryLocally(
   const highFreqDropDetected = detectHighFreqDrop(leftThresholds, rightThresholds);
   const reliability = computeReliability(falsePositives, ambientNoiseZone);
 
-  const maxSpeechFreqDb = Math.max(
-    ...PTA4_FREQUENCIES.flatMap((hz) => [leftThresholds[hz] ?? 0, rightThresholds[hz] ?? 0]),
-  );
-
-  const isPass =
-    !hasRedFlags &&
-    betterEarPta4 < 20 &&
-    worseEarPta4 < 25 &&
-    !asymmetryDetected &&
-    maxSpeechFreqDb < 30;
+  const isPass = !hasRedFlags && leftResult === 'pass' && rightResult === 'pass';
 
   const result: 'pass' | 'refer' = isPass ? 'pass' : 'refer';
 
   let severity: 'low_risk' | 'mild_moderate' | 'significant' = 'low_risk';
-  if (hasRedFlags || worseEarPta4 >= 35 || asymmetryDetected) {
+  if (hasRedFlags || worseEarPta4 > 40 || asymmetryDetected) {
     severity = 'significant';
   } else if (!isPass || highFreqDropDetected) {
     severity = 'mild_moderate';
@@ -150,22 +225,25 @@ export function evaluateAudiometryLocally(
       recommendations.push(
         'Una dalili za dharura (kupoteza kusikia ghafla au maumivu/usaha). Tafadhali muone daktari wa ENT au mtaalamu wa kusikia leo haraka iwezekanavyo.',
       );
-    } else if (isPass && !highFreqDropDetected) {
-      recommendations.push(
-        'Kipimo chako cha awali cha mawimbi ya sauti kiko ndani ya kiwango cha kawaida katika masikio yote mawili.',
-      );
-      recommendations.push(
-        'Endelea kulinda masikio yako dhidi ya sauti kubwa kupita kiasi na fanya uchunguzi wa kawaida mara moja kwa mwaka.',
-      );
     } else {
+      recommendations.push(
+        rightResult === 'pass'
+          ? `Sikio la Kulia: FAULU — ${getWhoGradeLabel(rightGrade, 'sw')} (PTA ${rightPta4} dB HL).`
+          : `Sikio la Kulia: RUFAA — ${getWhoGradeLabel(rightGrade, 'sw')} (PTA ${rightPta4} dB HL). Uchunguzi wa mtaalamu unapendekezwa.`,
+      );
+      recommendations.push(
+        leftResult === 'pass'
+          ? `Sikio la Kushoto: FAULU — ${getWhoGradeLabel(leftGrade, 'sw')} (PTA ${leftPta4} dB HL).`
+          : `Sikio la Kushoto: RUFAA — ${getWhoGradeLabel(leftGrade, 'sw')} (PTA ${leftPta4} dB HL). Uchunguzi wa mtaalamu unapendekezwa.`,
+      );
       if (asymmetryDetected) {
         recommendations.push(
           'Kuna tofauti kubwa ya usikivu kati ya sikio la kushoto na la kulia. Ni muhimu kufanyiwa uchunguzi wa kliniki na mtaalamu wa ENT au audiologist.',
         );
       }
-      if (betterEarPta4 >= 20 || worseEarPta4 >= 25) {
+      if (isPass && !highFreqDropDetected) {
         recommendations.push(
-          `Wastani wako wa awali unaonyesha dalili za ${getWhoGradeLabel(whoGrade, 'sw')}. Weka miadi kwa kipimo rasmi cha kliniki (PTA).`,
+          'Endelea kulinda masikio yako dhidi ya sauti kubwa kupita kiasi na fanya uchunguzi wa kawaida mara moja kwa mwaka.',
         );
       }
       if (highFreqDropDetected) {
@@ -184,22 +262,25 @@ export function evaluateAudiometryLocally(
       recommendations.push(
         'You reported urgent ear symptoms (sudden hearing loss or severe ear pain/drainage). Please see an ENT doctor or audiologist immediately today.',
       );
-    } else if (isPass && !highFreqDropDetected) {
-      recommendations.push(
-        'Your pure-tone screening thresholds are within the normal screening range in both ears.',
-      );
-      recommendations.push(
-        'Keep protecting your ears from loud noise and repeat a routine check once a year.',
-      );
     } else {
+      recommendations.push(
+        rightResult === 'pass'
+          ? `Right Ear: PASS — ${getWhoGradeLabel(rightGrade, 'en')} (PTA ${rightPta4} dB HL).`
+          : `Right Ear: REFER — ${getWhoGradeLabel(rightGrade, 'en')} (PTA ${rightPta4} dB HL). Clinical assessment recommended.`,
+      );
+      recommendations.push(
+        leftResult === 'pass'
+          ? `Left Ear: PASS — ${getWhoGradeLabel(leftGrade, 'en')} (PTA ${leftPta4} dB HL).`
+          : `Left Ear: REFER — ${getWhoGradeLabel(leftGrade, 'en')} (PTA ${leftPta4} dB HL). Clinical assessment recommended.`,
+      );
       if (asymmetryDetected) {
         recommendations.push(
           'A noticeable difference was detected between your left and right ears. Prompt clinical evaluation by an audiologist or ENT specialist is recommended.',
         );
       }
-      if (betterEarPta4 >= 20 || worseEarPta4 >= 25) {
+      if (isPass && !highFreqDropDetected) {
         recommendations.push(
-          `Your screening average indicates ${getWhoGradeLabel(whoGrade, 'en')}. Book a diagnostic pure-tone audiometry (PTA) visit with a verified audiologist.`,
+          'Keep protecting your ears from loud noise and repeat a routine check once a year.',
         );
       }
       if (highFreqDropDetected) {
@@ -228,6 +309,10 @@ export function evaluateAudiometryLocally(
     rightNoResponse: { ...rightNoResponse },
     leftPta4,
     rightPta4,
+    leftGrade,
+    rightGrade,
+    leftResult,
+    rightResult,
     betterEarPta4,
     worseEarPta4,
     whoGrade,
@@ -263,7 +348,8 @@ export function formatClinicalShareReport(
   record: AudiometryEvaluationResult,
   lang: 'en' | 'sw' = 'en',
 ): string {
-  const { audiometry, profile, result, completedAt } = record;
+  const { audiometry, profile, completedAt } = record;
+  const earEval = resolveEarEvaluations(audiometry, record.hasRedFlags);
   const dateStr = completedAt.slice(0, 10);
   const agePart = profile.age ? ` (${lang === 'sw' ? 'Umri' : 'Age'}: ${profile.age})` : '';
   const freqRows = AUDIOGRAM_FREQUENCIES.map((hz) => {
@@ -273,13 +359,14 @@ export function formatClinicalShareReport(
   }).join('\n');
 
   if (lang === 'sw') {
+    const rightStatus = earEval.rightResult === 'pass' ? 'FAULU (PASS)' : 'RUFAA (REFER)';
+    const leftStatus = earEval.leftResult === 'pass' ? 'FAULU (PASS)' : 'RUFAA (REFER)';
     return [
       'HEARCARE TANZANIA — MUHTASARI WA UPIMAJI WA KUSIKIA',
       `Wasifu: ${profile.name || 'Mgonjwa'}${agePart}`,
       `Tarehe: ${dateStr}`,
-      `Matokeo: ${result === 'pass' ? 'FAULU (PASS)' : 'RUFAA YA MTAALAMU (REFER)'}`,
-      `Daraja la WHO 2021: ${getWhoGradeLabel(audiometry.whoGrade, 'sw')}`,
-      `PTA4: Kushoto ${audiometry.leftPta4} dB HL · Kulia ${audiometry.rightPta4} dB HL`,
+      `Sikio la Kulia: ${rightStatus} · PTA4 ${earEval.rightPta4} dB HL · ${getWhoGradeLabel(earEval.rightGrade, 'sw')}`,
+      `Sikio la Kushoto: ${leftStatus} · PTA4 ${earEval.leftPta4} dB HL · ${getWhoGradeLabel(earEval.leftGrade, 'sw')}`,
       '',
       'Viwango vya Sauti (Makadirio ya dB HL):',
       freqRows,
@@ -292,13 +379,14 @@ export function formatClinicalShareReport(
     ].join('\n');
   }
 
+  const rightStatus = earEval.rightResult === 'pass' ? 'PASS' : 'REFER';
+  const leftStatus = earEval.leftResult === 'pass' ? 'PASS' : 'REFER';
   return [
     'HEARCARE TANZANIA — HEARING SCREENING SUMMARY',
     `Profile: ${profile.name || 'Patient'}${agePart}`,
     `Date: ${dateStr}`,
-    `Outcome: ${result === 'pass' ? 'PASS' : 'REFER FOR CLINICAL EVALUATION'}`,
-    `WHO 2021 Grade: ${getWhoGradeLabel(audiometry.whoGrade, 'en')}`,
-    `PTA4: Left ${audiometry.leftPta4} dB HL · Right ${audiometry.rightPta4} dB HL`,
+    `Right Ear: ${rightStatus} · PTA4 ${earEval.rightPta4} dB HL · ${getWhoGradeLabel(earEval.rightGrade, 'en')}`,
+    `Left Ear: ${leftStatus} · PTA4 ${earEval.leftPta4} dB HL · ${getWhoGradeLabel(earEval.leftGrade, 'en')}`,
     '',
     'Pure-Tone Thresholds (Estimated Screening dB HL):',
     freqRows,

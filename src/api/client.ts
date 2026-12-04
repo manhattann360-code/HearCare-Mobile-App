@@ -68,9 +68,18 @@ export function registerApiAuthHooks(next: AuthHooks) {
 }
 
 let refreshPromise: Promise<string | null> | null = null;
-const DEFAULT_TIMEOUT_MS = 4000;
+export const DEFAULT_TIMEOUT_MS = 25_000;
+export const UPLOAD_TIMEOUT_MS = 45_000;
+const REFRESH_TIMEOUT_MS = 15_000;
 const NETWORK_WARN_THROTTLE_MS = 8000;
 const lastNetworkWarnByEndpoint = new Map<string, number>();
+
+/** True when a fetch failure was caused by our AbortController timeout (not by being offline). */
+export function isTimeoutError(err: unknown): boolean {
+  const name = err instanceof Error ? err.name : '';
+  const message = err instanceof Error ? err.message : String(err);
+  return name === 'AbortError' || /abort|timed?\s*out/i.test(message);
+}
 
 async function fetchWithTimeout(
   url: string,
@@ -99,7 +108,7 @@ async function refreshAccessToken(): Promise<string | null> {
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({ refreshToken: rt }),
         },
-        3000,
+        REFRESH_TIMEOUT_MS,
       );
       if (!res.ok) {
         await hooks.onAuthFailed();
@@ -138,6 +147,7 @@ async function rawRequest(
     formData?: FormData;
     headers?: Record<string, string>;
     retryAuth?: boolean;
+    retriedNetwork?: boolean;
     timeoutMs?: number;
   } = {},
 ): Promise<any> {
@@ -152,7 +162,7 @@ async function rawRequest(
 
   let res: Response;
   let url = `${API_BASE}${path}`;
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutMs = opts.timeoutMs ?? (opts.formData ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
   try {
     url = buildUrl(path, opts.query);
     res = await fetchWithTimeout(
@@ -165,6 +175,11 @@ async function rawRequest(
       timeoutMs,
     );
   } catch (err) {
+    const timedOut = isTimeoutError(err);
+    if (method === 'GET' && !opts.retriedNetwork) {
+      // Safe to retry once: GET requests have no side effects.
+      return rawRequest(method, path, { ...opts, retriedNetwork: true });
+    }
     if (__DEV__) {
       const warnKey = `${method} ${path}`;
       const now = Date.now();
@@ -173,12 +188,14 @@ async function rawRequest(
         lastNetworkWarnByEndpoint.set(warnKey, now);
         const errName = err instanceof Error ? err.name : typeof err;
         const errMessage = err instanceof Error ? err.message : String(err);
-        const isTimeout = errName === 'AbortError' || /abort|timed?\s*out/i.test(errMessage);
-        const reason = isTimeout ? `Timeout after ${timeoutMs}ms` : 'Connection failure';
+        const reason = timedOut ? `Timeout after ${timeoutMs}ms` : 'Connection failure';
         console.warn(
           `[HearCare API] ${reason} on ${method} ${path} (${url}) — ${errName}: ${errMessage}`,
         );
       }
+    }
+    if (timedOut) {
+      throw new ApiError(0, 'TIMEOUT', i18n.t('common.timeoutError'));
     }
     throw new ApiError(0, 'NETWORK', i18n.t('common.networkError'));
   }
@@ -230,6 +247,10 @@ export const api = {
   },
   patch: async <T>(path: string, body?: unknown): Promise<T> => {
     const res = await rawRequest('PATCH', path, { body });
+    return res && typeof res === 'object' && 'data' in res ? (res.data as T) : (res as T);
+  },
+  patchForm: async <T>(path: string, formData: FormData, headers?: Record<string, string>): Promise<T> => {
+    const res = await rawRequest('PATCH', path, { formData, headers });
     return res && typeof res === 'object' && 'data' in res ? (res.data as T) : (res as T);
   },
   put: async <T>(path: string, body?: unknown): Promise<T> => {

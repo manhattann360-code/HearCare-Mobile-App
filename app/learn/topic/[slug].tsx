@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { ArticleSummary, Topic } from '@/api/types';
+import { useSpecialistMode } from '@/hooks/useSpecialistMode';
 import { useAuthStore } from '@/store/useAuthStore';
 import { TopBar } from '@/components/TopBar';
 import { AppIcon } from '@/components/AppIcon';
@@ -28,6 +29,7 @@ export default function LearnTopicScreen() {
   const { colors, cardShadow } = useTheme();
   const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
+  const { isSpecialist } = useSpecialistMode();
 
   const topics = useQuery({
     queryKey: ['topics', lang],
@@ -82,18 +84,20 @@ export default function LearnTopicScreen() {
         )}
 
         {/* Amber Warning Card */}
-        <Card style={styles.warningCard}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <AppIcon name="warning" size={22} color={colors.warning} />
-            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onWarningContainer }]}>
-              {t('learn.whenToSeeTitle')}
+        {!isSpecialist && (
+          <Card style={styles.warningCard}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <AppIcon name="warning" size={22} color={colors.warning} />
+              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onWarningContainer }]}>
+                {t('learn.whenToSeeTitle')}
+              </Text>
+            </View>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>
+              {t('learn.whenToSeeBody')}
             </Text>
-          </View>
-          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>
-            {t('learn.whenToSeeBody')}
-          </Text>
-          <Button label={t('home.findTitle')} onPress={() => router.push('/find/location')} />
-        </Card>
+            <Button label={t('home.findTitle')} onPress={() => router.push('/find/location')} />
+          </Card>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,0 +1,6 @@
+{
+  "name": "hearcare-audio-guard",
+  "version": "1.0.0",
+  "description": "HearCare native phone-mic noise metering, A2DP stereo tone playback, and audio route guard",
+  "main": "index.ts"
+}

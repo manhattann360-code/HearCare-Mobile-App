@@ -1,3 +1,9 @@
+import { Platform } from 'react-native';
+import {
+  isNativeAudioGuardAvailable,
+  playStereoToneAsync,
+  stopToneAsync,
+} from '../../modules/hearcare-audio-guard';
 import type { Ear, HeadphoneProfile, TestFrequency } from './types';
 
 /**
@@ -60,6 +66,7 @@ export interface StereoToneOptions {
   rampMs?: number;
   sampleRate?: number;
   amplitudeOverride?: number;
+  preserveRecording?: boolean;
 }
 
 function writeAscii(view: DataView, offset: number, text: string): void {
@@ -223,6 +230,10 @@ export async function stopActiveTone(): Promise<void> {
   // Synchronously invalidate any in-flight tone generation or Audio.Sound.createAsync call
   playbackGenerationId += 1;
 
+  if (Platform.OS !== 'web' && isNativeAudioGuardAvailable()) {
+    await stopToneAsync().catch(() => {});
+  }
+
   if (inFlightLoadPromise) {
     try {
       await inFlightLoadPromise;
@@ -260,16 +271,42 @@ export async function playClinicalTone(options: StereoToneOptions): Promise<void
   await stopActiveTone();
   const myGen = ++playbackGenerationId;
 
+  if (Platform.OS !== 'web' && isNativeAudioGuardAvailable()) {
+    const profile = options.profile ?? 'in_ear_wired';
+    const freqKey = ([125, 250, 500, 1000, 2000, 4000, 6000, 8000].includes(options.frequency)
+      ? options.frequency
+      : 1000) as TestFrequency;
+    const amplitude =
+      typeof options.amplitudeOverride === 'number'
+        ? Math.min(MAX_SAFE_AMPLITUDE, Math.max(0, options.amplitudeOverride))
+        : dbHlToAmplitude(options.dbHl, freqKey, profile);
+
+    if (myGen !== playbackGenerationId) return;
+    await playStereoToneAsync({
+      frequency: options.frequency,
+      amplitude,
+      ear: options.ear,
+      pulses: options.pulses ?? 3,
+      pulseMs: options.pulseMs ?? 200,
+      gapMs: options.gapMs ?? 120,
+      rampMs: options.rampMs ?? 20,
+    });
+    return;
+  }
+
   const loadPromise = (async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Audio } = require('expo-av') as typeof import('expo-av');
 
-    await Audio.setAudioModeAsync({
-      allowsRecordingIOS: false,
-      playsInSilentModeIOS: true,
-      staysActiveInBackground: false,
-      shouldDuckAndroid: false,
-    });
+    if (!options.preserveRecording) {
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: false,
+        playsInSilentModeIOS: true,
+        staysActiveInBackground: false,
+        shouldDuckAndroid: false,
+        playThroughEarpieceAndroid: false,
+      });
+    }
     if (myGen !== playbackGenerationId) return;
 
     const profile = options.profile ?? 'in_ear_wired';

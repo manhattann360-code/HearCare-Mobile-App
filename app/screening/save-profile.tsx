@@ -77,7 +77,7 @@ export default function SaveProfileScreen() {
           guestId: user ? undefined : `guest-${Date.now()}`,
         },
         undefined,
-        1500,
+         12000,
       );
       await saveLocalScreening(res);
       router.replace({

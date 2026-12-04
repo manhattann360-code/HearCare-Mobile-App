@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { AppNotification } from '@/api/types';
+import { useSpecialistMode } from '@/hooks/useSpecialistMode';
 import { useAuthStore } from '@/store/useAuthStore';
 import { eatDateStr, formatEatTime } from '@/utils/time';
 import { TopBar } from '@/components/TopBar';
@@ -28,6 +29,7 @@ export default function NotificationsScreen() {
   const styles = useThemedStyles(createStyles);
   const accessToken = useAuthStore((s) => s.accessToken);
   const lang = useAuthStore((s) => s.language);
+  const { isSpecialist } = useSpecialistMode();
 
   const q = useQuery({
     queryKey: ['notifications', accessToken, lang],
@@ -45,8 +47,10 @@ export default function NotificationsScreen() {
       await api.post(`/me/notifications/${n.id}/read`).catch(() => {});
       void qc.invalidateQueries({ queryKey: ['notifications'] });
     }
-    if (n.data?.appointmentId) {
-      router.push(`/appointment/${n.data.appointmentId}`);
+    if (n.type === 'application') {
+      router.push(isSpecialist ? '/(tabs)/specialist' : '/specialist/status');
+    } else if (n.data?.appointmentId) {
+      router.push(isSpecialist ? '/(tabs)/specialist' : `/appointment/${n.data.appointmentId}`);
     }
   };
 
@@ -67,7 +71,9 @@ export default function NotificationsScreen() {
               ? 'notifications_active'
               : n.type === 'booking_cancelled'
                 ? 'warning'
-                : 'check_circle';
+                : n.type === 'application'
+                  ? 'medical_services'
+                  : 'check_circle';
           return (
             <Pressable
               key={n.id}

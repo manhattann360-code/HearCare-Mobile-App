@@ -20,20 +20,31 @@ export const PTA4_FREQUENCIES: readonly TestFrequency[] = [
   500, 1000, 2000, 4000,
 ] as const;
 
+/** WHO 2021 pure-tone screening frequencies (Hz). */
+export const WHO_SCREENING_FREQUENCIES: readonly TestFrequency[] = [
+  1000, 2000, 4000,
+] as const;
+
 export type HeadphoneProfile = 'in_ear_wired' | 'bluetooth_earbuds' | 'over_ear';
 
 export type NoiseZone = 'quiet' | 'moderate' | 'noisy';
 
 export type ProfileRelation = 'self' | 'family' | 'child';
 
-export type WhoGrade =
+export type EarHearingGrade =
   | 'normal'
-  | 'unilateral'
   | 'mild'
   | 'moderate'
   | 'moderately_severe'
   | 'severe'
   | 'profound';
+
+export type EarScreeningOutcome = 'pass' | 'refer';
+
+export type WhoGrade =
+  | EarHearingGrade
+  | 'unilateral'
+  | 'complete';
 
 export type ReliabilityLevel = 'high' | 'moderate' | 'low';
 
@@ -55,6 +66,10 @@ export interface AudiometryData {
   rightNoResponse: NoResponseMap;
   leftPta4: number;
   rightPta4: number;
+  leftGrade?: EarHearingGrade;
+  rightGrade?: EarHearingGrade;
+  leftResult?: EarScreeningOutcome;
+  rightResult?: EarScreeningOutcome;
   betterEarPta4: number;
   worseEarPta4: number;
   whoGrade: WhoGrade;

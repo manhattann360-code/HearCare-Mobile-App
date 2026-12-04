@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
 import { VerticalVolumeMeter } from '@/components/VerticalVolumeMeter';
+import { HeadphoneGuardOverlay } from '@/components/HeadphoneGuardOverlay';
 import { useAudioHardware } from '@/screening/hardwareAdapter';
 import { playVolumeCalibrationTone, stopActiveTone } from '@/screening/toneSynthesizer';
 import { useScreeningSessionStore } from '@/store/useScreeningSessionStore';
@@ -32,6 +33,15 @@ export default function VolumeSettingsScreen() {
 
   const [manualConfirmed, setManualConfirmed] = useState(false);
 
+  const isDisconnected =
+    hardware.supportsNativeHeadphoneDetect && hardware.isHeadphoneConnected === false;
+
+  useEffect(() => {
+    if (isDisconnected) {
+      void stopActiveTone();
+    }
+  }, [isDisconnected]);
+
   useEffect(() => {
     return () => {
       void stopActiveTone();
@@ -48,11 +58,17 @@ export default function VolumeSettingsScreen() {
   const nativeIsAtMax =
     hardware.supportsNativeVolume && (hardware.volumeLevel ?? 0) >= 0.95;
 
-  const isReady = hardware.supportsNativeVolume
-    ? nativeIsAtMax || (manualConfirmed && (hardware.volumeLevel ?? 0) >= 0.85)
-    : manualConfirmed;
+  const isReady =
+    !isDisconnected &&
+    (hardware.supportsNativeVolume
+      ? nativeIsAtMax || (manualConfirmed && (hardware.volumeLevel ?? 0) >= 0.85)
+      : manualConfirmed);
 
   const handleContinue = async () => {
+    await hardware.refresh();
+    if (hardware.supportsNativeHeadphoneDetect && hardware.isHeadphoneConnected === false) {
+      return;
+    }
     await stopActiveTone();
     setVolumeVerified(true);
     router.push({ pathname: '/screening/headphone-check', params: { step: 'verify' } });
@@ -141,6 +157,7 @@ export default function VolumeSettingsScreen() {
             <Button
               variant="secondary"
               icon="volume_up"
+              disabled={isDisconnected}
               label={t('screening.playCalibrationTone')}
               onPress={() => void playVolumeCalibrationTone(headphoneProfile)}
             />
@@ -177,6 +194,15 @@ export default function VolumeSettingsScreen() {
           />
         </View>
       </ScrollView>
+
+      <HeadphoneGuardOverlay
+        visible={isDisconnected}
+        onRefresh={() => void hardware.refresh()}
+        onExit={() => {
+          void stopActiveTone();
+          router.replace('/screening');
+        }}
+      />
     </SafeAreaView>
   );
 }

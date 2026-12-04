@@ -52,7 +52,9 @@ export interface ThemeColors {
   bandNormal: string;
   bandMild: string;
   bandModerate: string;
+  bandModeratelySevere: string;
   bandSevere: string;
+  bandProfound: string;
   headphoneShell: string;
   headphoneShellMid: string;
   headphoneCushion: string;
@@ -107,7 +109,9 @@ export const LIGHT_COLORS: ThemeColors = {
   bandNormal: '#ECFDF5',
   bandMild: '#F8FAFC',
   bandModerate: '#FFFBEB',
+  bandModeratelySevere: '#FFF7ED',
   bandSevere: '#FEF2F2',
+  bandProfound: '#FEE2E2',
   headphoneShell: '#E2E8F0',
   headphoneShellMid: '#CBD5E1',
   headphoneCushion: '#F1F5F9',
@@ -162,7 +166,9 @@ export const DARK_COLORS: ThemeColors = {
   bandNormal: '#0D2F27',
   bandMild: '#1A2D42',
   bandModerate: '#33240B',
+  bandModeratelySevere: '#3A1F0D',
   bandSevere: '#3B1217',
+  bandProfound: '#4C1119',
   headphoneShell: '#334155',
   headphoneShellMid: '#1E293B',
   headphoneCushion: '#475569',

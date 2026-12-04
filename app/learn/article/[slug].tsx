@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { ArticleDetail } from '@/api/types';
+import { useSpecialistMode } from '@/hooks/useSpecialistMode';
 import { useAuthStore } from '@/store/useAuthStore';
 import { getOfflineArticle, removeOfflineArticle, saveArticleOffline } from '@/utils/offlineArticles';
 import { TopBar } from '@/components/TopBar';
@@ -31,6 +32,7 @@ export default function ArticleReaderScreen() {
   const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
   const accessToken = useAuthStore((s) => s.accessToken);
+  const { isSpecialist } = useSpecialistMode();
 
   const [scale, setScale] = useState(1);
   const [sizeBarOpen, setSizeBarOpen] = useState(false);
@@ -172,11 +174,13 @@ export default function ArticleReaderScreen() {
               onPress={() => void toggleSaveOffline()}
               style={{ flex: 1 }}
             />
-            <Button
-              label={t('home.findTitle')}
-              onPress={() => router.push('/find/location')}
-              style={{ flex: 1 }}
-            />
+            {!isSpecialist && (
+              <Button
+                label={t('home.findTitle')}
+                onPress={() => router.push('/find/location')}
+                style={{ flex: 1 }}
+              />
+            )}
           </View>
         </>
       )}

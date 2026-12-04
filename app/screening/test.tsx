@@ -9,9 +9,11 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
 import { HeadphoneVisual } from '@/components/HeadphoneVisual';
-import { SegmentedNoiseBar } from '@/components/SegmentedNoiseBar';
+import { HeadphoneGuardOverlay } from '@/components/HeadphoneGuardOverlay';
+import { SegmentedNoiseBar, type NoiseMeterStatus } from '@/components/SegmentedNoiseBar';
 import { useAmbientNoiseMeter } from '@/screening/ambientNoise';
 import { useAudioHardware } from '@/screening/hardwareAdapter';
+import { isNativeAudioGuardAvailable } from '../../modules/hearcare-audio-guard';
 import {
   advanceSweepLevel,
   beginSweep,
@@ -51,14 +53,21 @@ export default function HearingTestScreen() {
     dbSpl: noiseDbSpl,
     zone: noiseZone,
     barCount: noiseBarCount,
+    permissionStatus: noisePermissionStatus,
+    isSampling: isNoiseSampling,
+    hasLiveSample: hasLiveNoiseSample,
+    error: noiseError,
     startContinuous: startNoiseContinuous,
     stopAndReleaseForPlayback: stopNoiseForPlayback,
     samplePulse: sampleNoisePulse,
+    getLatestReading: getLatestNoise,
   } = useAmbientNoiseMeter();
   const hardware = useAudioHardware();
 
   const [engine, setEngine] = useState(createInitialEngineState);
-  const [pausedReason, setPausedReason] = useState<'user' | 'background' | 'unplugged' | null>(null);
+  const [pausedReason, setPausedReason] = useState<
+    'user' | 'background' | 'unplugged' | 'noise' | null
+  >(null);
   const [falsePositiveBanner, setFalsePositiveBanner] = useState(false);
   const [isPulsingNoise, setIsPulsingNoise] = useState(false);
   const [isTransitioningStep, setIsTransitioningStep] = useState(false);
@@ -70,7 +79,15 @@ export default function HearingTestScreen() {
   const engineRef = useRef(engine);
   engineRef.current = engine;
 
-  const isBluetooth = headphoneProfile === 'bluetooth_earbuds';
+  // Only legacy iOS without HearCareAudioGuard must pause the mic for Bluetooth A2DP stereo.
+  // On Android and on iOS with HearCareAudioGuard, phone mic runs continuously alongside Bluetooth stereo.
+  const pauseMicForBluetoothStereo =
+    Platform.OS === 'ios' &&
+    !isNativeAudioGuardAvailable() &&
+    headphoneProfile === 'bluetooth_earbuds';
+
+  const isHeadphoneDisconnected =
+    hardware.supportsNativeHeadphoneDetect && hardware.isHeadphoneConnected === false;
 
   const clearTimers = useCallback(() => {
     if (leadInTimerRef.current) {
@@ -91,39 +108,68 @@ export default function HearingTestScreen() {
     return () => {
       clearTimers();
       void stopActiveTone();
+      void stopNoiseForPlayback();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-pause if app moves to background
+  // Auto-pause / release mic on background, and auto-resume metering when returning to foreground
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
-      if (next !== 'active' && (engine.phase === 'lead_in' || engine.phase === 'sweeping')) {
-        clearTimers();
-        void stopActiveTone();
-        setPausedReason('background');
+      if (next !== 'active') {
+        if (engine.phase === 'lead_in' || engine.phase === 'sweeping') {
+          clearTimers();
+          void stopActiveTone();
+          void stopNoiseForPlayback();
+          setPausedReason('background');
+        } else if (engine.phase === 'ready' || engine.phase === 'ear_transition') {
+          void stopNoiseForPlayback();
+        }
+      } else if (
+        (!pausedReason || pausedReason === 'noise') &&
+        (engine.phase === 'ready' ||
+          engine.phase === 'lead_in' ||
+          engine.phase === 'sweeping' ||
+          (engine.phase === 'ear_transition' && !pauseMicForBluetoothStereo))
+      ) {
+        void startNoiseContinuous();
       }
     });
     return () => sub.remove();
-  }, [clearTimers, engine.phase]);
+  }, [
+    clearTimers,
+    engine.phase,
+    pauseMicForBluetoothStereo,
+    pausedReason,
+    startNoiseContinuous,
+    stopNoiseForPlayback,
+  ]);
 
   // Auto-pause if native adapter detects headphones unplugged mid-test
   useEffect(() => {
-    if (
-      hardware.supportsNativeHeadphoneDetect &&
-      hardware.isHeadphoneConnected === false &&
-      (engine.phase === 'lead_in' || engine.phase === 'sweeping')
-    ) {
+    if (isHeadphoneDisconnected && (engine.phase === 'lead_in' || engine.phase === 'sweeping')) {
       clearTimers();
       void stopActiveTone();
       setPausedReason('unplugged');
     }
-  }, [
-    clearTimers,
-    engine.phase,
-    hardware.isHeadphoneConnected,
-    hardware.supportsNativeHeadphoneDetect,
-  ]);
+  }, [clearTimers, engine.phase, isHeadphoneDisconnected]);
+
+  const isReadyScreen = engine.phase === 'ready';
+  const isEarTransition = engine.phase === 'ear_transition';
+  const isTesting = engine.phase === 'lead_in' || engine.phase === 'sweeping';
+
+  // Auto-pause mid-test if sustained room noise exceeds 50 dB for >= 1.5s
+  useEffect(() => {
+    if (!isTesting || pausedReason || !hasLiveNoiseSample || noiseZone !== 'noisy') {
+      return;
+    }
+    const timer = setTimeout(() => {
+      clearTimers();
+      void stopActiveTone();
+      setPausedReason('noise');
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [clearTimers, hasLiveNoiseSample, isTesting, noiseZone, pausedReason]);
 
   // Drive engine phases: lead_in -> sweeping -> next step / ear_transition / completed
   useEffect(() => {
@@ -147,6 +193,7 @@ export default function HearingTestScreen() {
         dbHl: engine.currentDbHl,
         ear: engine.ear,
         profile: headphoneProfile,
+        preserveRecording: !pauseMicForBluetoothStereo,
       });
 
       sweepTimerRef.current = setTimeout(() => {
@@ -156,20 +203,29 @@ export default function HearingTestScreen() {
       if (!earTransitionSampledRef.current) {
         earTransitionSampledRef.current = true;
         void stopActiveTone();
-        setIsPulsingNoise(true);
-        void sampleNoisePulse(1100)
-          .then(({ dbSpl, zone }) => {
-            setAmbientNoise(dbSpl, zone);
-          })
-          .finally(() => {
-            setIsPulsingNoise(false);
-          });
+        if (pauseMicForBluetoothStereo) {
+          setIsPulsingNoise(true);
+          void sampleNoisePulse(1100)
+            .then(({ dbSpl, zone }) => {
+              setAmbientNoise(dbSpl, zone);
+            })
+            .finally(() => {
+              setIsPulsingNoise(false);
+            });
+        } else {
+          const latestNoise = getLatestNoise();
+          setAmbientNoise(latestNoise.dbSpl, latestNoise.zone);
+          if (!isNoiseSampling) {
+            void startNoiseContinuous();
+          }
+        }
       }
     } else if (engine.phase === 'completed') {
       const latest = engineRef.current;
+      const latestNoise = getLatestNoise();
       void stopActiveTone();
       void stopNoiseForPlayback();
-      setAmbientNoise(noiseDbSpl, noiseZone);
+      setAmbientNoise(latestNoise.dbSpl, latestNoise.zone);
       setTestOutcomes({
         leftThresholds: latest.leftThresholds,
         rightThresholds: latest.rightThresholds,
@@ -191,16 +247,23 @@ export default function HearingTestScreen() {
     engine.stepIndex,
     engine.currentDbHl,
     headphoneProfile,
+    pauseMicForBluetoothStereo,
     pausedReason,
   ]);
 
   const handleStartTest = async () => {
-    if (noiseZone === 'noisy') return;
-    setAmbientNoise(noiseDbSpl, noiseZone);
+    await hardware.refresh();
+    if (hardware.supportsNativeHeadphoneDetect && hardware.isHeadphoneConnected === false) {
+      return;
+    }
+    const startNoise = getLatestNoise();
+    if (hasLiveNoiseSample && startNoise.zone === 'noisy') return;
+    setAmbientNoise(startNoise.dbSpl, startNoise.zone);
 
-    // Release mic before tone playback on Bluetooth to protect A2DP stereo
-    if (isBluetooth) {
+    if (pauseMicForBluetoothStereo) {
       await stopNoiseForPlayback();
+    } else if (!isNoiseSampling) {
+      void startNoiseContinuous();
     }
 
     if (Platform.OS !== 'web') {
@@ -255,28 +318,51 @@ export default function HearingTestScreen() {
   };
 
   const handleContinueRightEar = async () => {
-    if (!isBluetooth) {
+    await hardware.refresh();
+    if (hardware.supportsNativeHeadphoneDetect && hardware.isHeadphoneConnected === false) {
+      return;
+    }
+    if (!pauseMicForBluetoothStereo && !isNoiseSampling) {
       void startNoiseContinuous();
     }
     setEngine((prev) => continueAfterEarTransition(prev));
   };
 
   const handleResume = () => {
-    if (
-      pausedReason === 'unplugged' &&
-      hardware.supportsNativeHeadphoneDetect &&
-      hardware.isHeadphoneConnected === false
-    ) {
+    if (pausedReason === 'unplugged' && isHeadphoneDisconnected) {
       return;
     }
+    if (pausedReason === 'noise' && (!hasLiveNoiseSample || noiseZone === 'noisy')) {
+      return;
+    }
+    if (!pauseMicForBluetoothStereo && !isNoiseSampling) {
+      void startNoiseContinuous();
+    }
     setPausedReason(null);
+    // Resume on the exact same ear & frequency step from silent lead-in
     setEngine((prev) => ({ ...prev, phase: 'lead_in', currentDbHl: 0 }));
   };
 
-  const isReadyScreen = engine.phase === 'ready';
-  const isEarTransition = engine.phase === 'ear_transition';
-  const isTesting = engine.phase === 'lead_in' || engine.phase === 'sweeping';
-  const isBlockedByNoise = isReadyScreen && noiseZone === 'noisy';
+  const isBlockedByNoise = isReadyScreen && hasLiveNoiseSample && noiseZone === 'noisy';
+  const isBlockedToStart = isBlockedByNoise || isHeadphoneDisconnected;
+
+  const meterStatus: NoiseMeterStatus =
+    noisePermissionStatus === 'denied'
+      ? 'denied'
+      : pauseMicForBluetoothStereo && isTesting
+        ? 'paused_bluetooth'
+        : noiseError && !isNoiseSampling
+          ? 'unavailable'
+          : !isNoiseSampling || !hasLiveNoiseSample
+            ? 'measuring'
+            : 'live';
+
+  const canResumeFromOverlay =
+    pausedReason === 'unplugged'
+      ? !isHeadphoneDisconnected
+      : pausedReason === 'noise'
+        ? hasLiveNoiseSample && noiseZone !== 'noisy'
+        : true;
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -410,7 +496,7 @@ export default function HearingTestScreen() {
           )}
 
           {/* Ready Noise Gate Banner */}
-          {isReadyScreen && noiseZone !== 'quiet' && (
+          {isReadyScreen && hasLiveNoiseSample && noiseZone !== 'quiet' && (
             <Card
               soft
               style={{
@@ -450,7 +536,7 @@ export default function HearingTestScreen() {
               </Text>
               <Button
                 label={t('screening.continueRightEar')}
-                disabled={isPulsingNoise}
+                disabled={isPulsingNoise || isHeadphoneDisconnected}
                 onPress={() => void handleContinueRightEar()}
                 style={{ width: '100%' }}
               />
@@ -464,12 +550,14 @@ export default function HearingTestScreen() {
             dbSpl={noiseDbSpl}
             zone={noiseZone}
             barCount={noiseBarCount}
+            meterStatus={meterStatus}
+            onRetryPermission={() => void startNoiseContinuous({ fromUserAction: true })}
           />
 
           {isReadyScreen ? (
             <Button
               label={t('screening.startTheTest')}
-              disabled={isBlockedByNoise}
+              disabled={isBlockedToStart}
               onPress={() => void handleStartTest()}
             />
           ) : isTesting ? (
@@ -494,27 +582,68 @@ export default function HearingTestScreen() {
         </View>
       </View>
 
-      {/* Pause / Unplugged Overlay */}
+      {/* Strict Headphone Guard on Ready / Ear Transition */}
+      <HeadphoneGuardOverlay
+        visible={!isTesting && !pausedReason && isHeadphoneDisconnected}
+        onRefresh={() => void hardware.refresh()}
+        onExit={() => {
+          clearTimers();
+          void stopActiveTone();
+          void stopNoiseForPlayback();
+          router.replace('/screening');
+        }}
+      />
+
+      {/* Pause / Unplugged / High-Noise Overlay */}
       {pausedReason && (
         <View style={[styles.pauseOverlay, { backgroundColor: colors.backdrop }]}>
           <Card style={styles.pauseCard}>
             <AppIcon
-              name={pausedReason === 'unplugged' ? 'headphones' : 'pause'}
+              name={
+                pausedReason === 'unplugged'
+                  ? 'headphones'
+                  : pausedReason === 'noise'
+                    ? 'graphic_eq'
+                    : 'pause'
+              }
               size={32}
-              color={colors.primary}
+              color={pausedReason === 'noise' ? colors.error : colors.primary}
             />
             <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onSurface, textAlign: 'center' }]}>
               {pausedReason === 'unplugged'
                 ? t('screening.hpDisconnectedTitle')
-                : t('screening.pausedTitle')}
+                : pausedReason === 'noise'
+                  ? t('screening.noisePausedTitle')
+                  : t('screening.pausedTitle')}
             </Text>
             <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
               {pausedReason === 'unplugged'
                 ? t('screening.hpDisconnectedBody')
-                : t('screening.pausedBody')}
+                : pausedReason === 'noise'
+                  ? t('screening.noisePausedBody')
+                  : t('screening.pausedBody')}
             </Text>
+
+            {pausedReason === 'noise' && (
+              <View style={{ width: '100%', gap: 8 }}>
+                <SegmentedNoiseBar
+                  dbSpl={noiseDbSpl}
+                  zone={noiseZone}
+                  barCount={noiseBarCount}
+                  meterStatus={meterStatus}
+                  onRetryPermission={() => void startNoiseContinuous({ fromUserAction: true })}
+                />
+                {noiseZone === 'noisy' && (
+                  <Text style={[TYPOGRAPHY.labelSm, { color: colors.error, textAlign: 'center' }]}>
+                    {t('screening.noiseWaitQuietHint')}
+                  </Text>
+                )}
+              </View>
+            )}
+
             <Button
               label={t('screening.resumeTest')}
+              disabled={!canResumeFromOverlay}
               onPress={handleResume}
               style={{ width: '100%' }}
             />
@@ -622,6 +751,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       alignItems: 'center',
       padding: SPACING.xl,
+      zIndex: 50,
     },
     pauseCard: {
       width: '100%',

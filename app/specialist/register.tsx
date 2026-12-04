@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '@/api/client';
 import type {
@@ -59,6 +59,7 @@ const MON_SAT_HOURS: WeeklyHour[] = [1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
 
 export default function SpecialistRegisterScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -286,6 +287,10 @@ export default function SpecialistRegisterScreen() {
         res = await api.post<SpecialistApplicationResponse>('/specialist-applications', payload);
       }
 
+      await queryClient.invalidateQueries({ queryKey: ['specialist-me'] });
+      if (useAuthStore.getState().accessToken) {
+        await queryClient.refetchQueries({ queryKey: ['specialist-me'] }).catch(() => {});
+      }
       router.replace({
         pathname: '/specialist/success',
         params: {
@@ -296,6 +301,14 @@ export default function SpecialistRegisterScreen() {
         },
       });
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'APPLICATION_EXISTS') {
+        await queryClient.invalidateQueries({ queryKey: ['specialist-me'] });
+        if (useAuthStore.getState().accessToken) {
+          await queryClient.refetchQueries({ queryKey: ['specialist-me'] }).catch(() => {});
+        }
+        router.replace('/specialist/status');
+        return;
+      }
       setError(e instanceof ApiError ? e.message : t('common.errorBody'));
     } finally {
       setLoading(false);

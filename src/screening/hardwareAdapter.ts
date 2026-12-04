@@ -1,25 +1,56 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import {
+  addAudioRouteListener,
+  getAudioRouteAsync,
+  isNativeAudioGuardAvailable,
+  type AudioRouteSnapshot,
+} from '../../modules/hearcare-audio-guard';
 
 export type AudioRouteType = 'wired' | 'bluetooth' | 'speaker' | 'unknown';
 
 export interface HardwareAudioState {
   isHeadphoneConnected: boolean | null;
   routeType: AudioRouteType;
+  deviceName: string | null;
   volumeLevel: number | null;
   supportsNativeHeadphoneDetect: boolean;
   supportsNativeVolume: boolean;
 }
 
-const isExpoGo =
-  Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
-  Constants.appOwnership === 'expo';
-
 const isTestEnv = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
 
-function getHeadphoneNativeModule(): Record<string, any> | null {
-  if (Platform.OS === 'web' || isExpoGo || isTestEnv) return null;
+export function classifyAudioRouteSnapshot(
+  snapshot: AudioRouteSnapshot | null | undefined,
+): {
+  isHeadphoneConnected: boolean;
+  routeType: AudioRouteType;
+  deviceName: string | null;
+} {
+  if (!snapshot) {
+    return { isHeadphoneConnected: false, routeType: 'unknown', deviceName: null };
+  }
+  const routeType: AudioRouteType =
+    snapshot.routeType === 'bluetooth'
+      ? 'bluetooth'
+      : snapshot.routeType === 'wired'
+        ? 'wired'
+        : 'speaker';
+  return {
+    isHeadphoneConnected: Boolean(snapshot.connected && (routeType === 'bluetooth' || routeType === 'wired')),
+    routeType,
+    deviceName: snapshot.deviceName ?? null,
+  };
+}
+
+export function createRandomizedLrSequence(
+  randomFn: () => number = Math.random,
+): ['left' | 'right', 'left' | 'right'] {
+  return randomFn() < 0.5 ? ['left', 'right'] : ['right', 'left'];
+}
+
+function getLegacyHeadphoneModule(): Record<string, any> | null {
+  if (Platform.OS === 'web' || isTestEnv) return null;
   try {
     return (
       NativeModules?.RNHeadphoneDetection ||
@@ -41,7 +72,7 @@ function getVolumeNativeModule(): {
   addListener?: (eventName: string) => void;
   removeListeners?: (count: number) => void;
 } | null {
-  if (Platform.OS === 'web' || isExpoGo || isTestEnv) return null;
+  if (Platform.OS === 'web' || isTestEnv) return null;
   try {
     const mod = NativeModules?.VolumeManager;
     return mod && typeof mod.getVolume === 'function' ? mod : null;
@@ -65,35 +96,47 @@ function extractNumericVolume(raw: unknown): number | null {
 }
 
 /**
- * Hybrid hardware adapter:
- * - Probes NativeModules directly (never calling require() on unlinked JS wrappers)
- *   so Metro/Expo Go never crashes with unknown-module or linking errors.
- * - In Dev Client / EAS Preview / Production builds where VolumeManager or headphone
- *   detection is linked natively, reads live route & physical media volume (0..1).
+ * Hardware audio route & media volume adapter for Dev Client / Preview APK / Production builds.
+ * Uses the native HearCareAudioGuard module for real-time wired & Bluetooth headphone detection,
+ * and VolumeManager for hardware media volume monitoring.
  */
 export function useAudioHardware() {
-  const hpMod = getHeadphoneNativeModule();
+  const hasAudioGuard = Platform.OS !== 'web' && !isTestEnv && isNativeAudioGuardAvailable();
+  const legacyHpMod = hasAudioGuard ? null : getLegacyHeadphoneModule();
   const volMod = getVolumeNativeModule();
+  const supportsDetect = hasAudioGuard || Boolean(legacyHpMod);
 
   const [state, setState] = useState<HardwareAudioState>({
-    isHeadphoneConnected: hpMod ? false : null,
+    isHeadphoneConnected: supportsDetect ? false : null,
     routeType: 'unknown',
+    deviceName: null,
     volumeLevel: null,
-    supportsNativeHeadphoneDetect: Boolean(hpMod),
+    supportsNativeHeadphoneDetect: supportsDetect,
     supportsNativeVolume: Boolean(volMod),
   });
 
   const refresh = useCallback(async () => {
-    let isHeadphoneConnected: boolean | null = hpMod ? false : null;
+    let isHeadphoneConnected: boolean | null = supportsDetect ? false : null;
     let routeType: AudioRouteType = 'unknown';
+    let deviceName: string | null = null;
     let volumeLevel: number | null = null;
 
-    if (hpMod) {
+    if (hasAudioGuard) {
       try {
-        const res = hpMod.isAudioDeviceConnected
-          ? await hpMod.isAudioDeviceConnected()
-          : hpMod.getAudioDeviceStatus
-            ? await hpMod.getAudioDeviceStatus()
+        const snap = await getAudioRouteAsync();
+        const classified = classifyAudioRouteSnapshot(snap);
+        isHeadphoneConnected = classified.isHeadphoneConnected;
+        routeType = classified.routeType;
+        deviceName = classified.deviceName;
+      } catch {
+        /* ignore native route probe error */
+      }
+    } else if (legacyHpMod) {
+      try {
+        const res = legacyHpMod.isAudioDeviceConnected
+          ? await legacyHpMod.isAudioDeviceConnected()
+          : legacyHpMod.getAudioDeviceStatus
+            ? await legacyHpMod.getAudioDeviceStatus()
             : null;
         if (res && typeof res === 'object') {
           const bt = Boolean(res.bluetooth || res.isBluetooth);
@@ -103,7 +146,7 @@ export function useAudioHardware() {
           routeType = bt ? 'bluetooth' : wired ? 'wired' : connected ? 'wired' : 'speaker';
         }
       } catch {
-        /* ignore native probe error */
+        /* ignore legacy probe error */
       }
     }
 
@@ -119,11 +162,12 @@ export function useAudioHardware() {
     setState({
       isHeadphoneConnected,
       routeType,
+      deviceName,
       volumeLevel,
-      supportsNativeHeadphoneDetect: Boolean(hpMod),
+      supportsNativeHeadphoneDetect: supportsDetect,
       supportsNativeVolume: Boolean(volMod),
     });
-  }, [hpMod, volMod]);
+  }, [hasAudioGuard, legacyHpMod, supportsDetect, volMod]);
 
   const setMaxVolume = useCallback(async (): Promise<boolean> => {
     if (!volMod?.setVolume) return false;
@@ -141,9 +185,20 @@ export function useAudioHardware() {
 
     const subs: Array<{ remove: () => void }> = [];
 
-    if (hpMod) {
+    if (hasAudioGuard) {
+      const sub = addAudioRouteListener((snapshot) => {
+        const classified = classifyAudioRouteSnapshot(snapshot);
+        setState((prev) => ({
+          ...prev,
+          isHeadphoneConnected: classified.isHeadphoneConnected,
+          routeType: classified.routeType,
+          deviceName: classified.deviceName,
+        }));
+      });
+      if (sub) subs.push(sub);
+    } else if (legacyHpMod) {
       try {
-        const emitter = new NativeEventEmitter(hpMod as any);
+        const emitter = new NativeEventEmitter(legacyHpMod as any);
         subs.push(
           emitter.addListener('onAudioDeviceChanged', () => {
             void refresh();
@@ -173,7 +228,7 @@ export function useAudioHardware() {
     return () => {
       subs.forEach((s) => s.remove());
     };
-  }, [hpMod, volMod, refresh]);
+  }, [hasAudioGuard, legacyHpMod, volMod, refresh]);
 
   return {
     ...state,

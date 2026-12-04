@@ -175,7 +175,7 @@ export interface ArticleDetail extends ArticleSummary {
 
 export interface AppNotification {
   id: string;
-  type: 'reminder' | 'booking_confirmed' | 'booking_cancelled' | 'article';
+  type: 'reminder' | 'booking_confirmed' | 'booking_cancelled' | 'article' | 'application';
   title: string;
   body: string;
   data: Record<string, string>;
@@ -266,4 +266,60 @@ export interface SpecialistApplicationResponse {
   facilityName: string;
   contactPhone: string;
   createdAt: string;
+  alreadySubmitted?: boolean;
+}
+
+export type SpecialistState = 'none' | 'pending' | 'rejected' | 'approved';
+
+export interface SpecialistTimeOff {
+  index: number;
+  from: string;
+  to: string;
+  reason: string;
+}
+
+export interface SpecialistMe {
+  state: SpecialistState;
+  application: {
+    id: string;
+    status: 'pending' | 'approved' | 'rejected';
+    name: string;
+    title: string;
+    facilityName: string;
+    regionName: string;
+    contactPhone: string;
+    rejectionReason: string;
+    adminNotes: string;
+    reviewedAt: string | null;
+    createdAt: string;
+  } | null;
+  audiologist: {
+    id: string;
+    name: string;
+    title: string;
+    photoUrl: string | null;
+    bio: { en: string; sw: string };
+    clinicName: string;
+    languages: Lang[];
+    services: { id: string; name?: { en: string; sw: string } }[];
+    slotMinutes: number;
+    weeklyHours: WeeklyHour[];
+    timeOff: SpecialistTimeOff[];
+    isActive: boolean;
+    contactPhone: string;
+  } | null;
+}
+
+export interface SpecialistAppointment {
+  id: string;
+  status: AppointmentStatus;
+  startAt: string;
+  endAt: string;
+  patient: { name: string; phone: string };
+  serviceId: string;
+  serviceName: string;
+  bookedFor: { type: 'self' | 'child' | 'other'; name: string; ageYears: number | null };
+  note: string;
+  cancelledBy: string | null;
+  cancelReason: string | null;
 }

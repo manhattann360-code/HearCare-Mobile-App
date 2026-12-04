@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { AppConfig, AudiologistSummary, Service } from '@/api/types';
+import { useSpecialistMode } from '@/hooks/useSpecialistMode';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useBookingStore, type FindFilters } from '@/store/useBookingStore';
 import { openPhone } from '@/utils/time';
@@ -31,6 +32,13 @@ export default function DoctorsTabScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
+  const { isSpecialist } = useSpecialistMode();
+
+  useEffect(() => {
+    if (isSpecialist) {
+      router.replace('/(tabs)');
+    }
+  }, [isSpecialist, router]);
   const filters = useBookingStore((s) => s.filters);
   const setFilters = useBookingStore((s) => s.setFilters);
   const resetFilters = useBookingStore((s) => s.resetFilters);
@@ -45,7 +53,7 @@ export default function DoctorsTabScreen() {
   const servicesQuery = useQuery({
     queryKey: ['services', lang],
     queryFn: () => api.get<Service[]>('/services'),
-    enabled: !!filters.serviceId,
+    enabled: !!filters.serviceId && !isSpecialist,
   });
 
   const activeServiceLabel =
@@ -80,7 +88,10 @@ export default function DoctorsTabScreen() {
         q: filters.q,
         limit: 40,
       }),
+    enabled: !isSpecialist,
   });
+
+  if (isSpecialist) return null;
 
   const items = list.data?.data ?? [];
   const total = list.data?.meta?.total ?? items.length;

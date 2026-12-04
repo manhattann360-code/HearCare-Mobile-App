@@ -14,7 +14,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
 import { AudiogramChart } from '@/components/AudiogramChart';
-import { getWhoGradeLabel } from '@/screening/clinicalGrading';
+import { getWhoGradeLabel, resolveEarEvaluations } from '@/screening/clinicalGrading';
 import {
   RADIUS,
   SPACING,
@@ -66,6 +66,12 @@ export default function HearingPassportScreen() {
   }, [passport?.screeningHistory, localList]);
 
   const latestScreening = passport?.latestScreening ?? screenings[0] ?? null;
+  const latestEarEval =
+    latestScreening?.testType === 'audiometry' &&
+    latestScreening.audiometry &&
+    !latestScreening.hasRedFlags
+      ? resolveEarEvaluations(latestScreening.audiometry, Boolean(latestScreening.hasRedFlags))
+      : null;
 
   const passportId = passport?.passportNumber ?? (user ? `TZ-HC-${user.id.slice(-6).toUpperCase()}` : 'TZ-HC-GUEST');
   const holderName = user?.name || passport?.holderName || t('passport.defaultPatient');
@@ -102,25 +108,58 @@ export default function HearingPassportScreen() {
             </View>
             <View style={styles.metricDivider} />
             <View style={styles.metricItem}>
-              <Text
-                style={[
-                  styles.metricVal,
-                  {
-                    color:
-                      latestScreening?.result === 'pass'
-                        ? colors.passportPass
-                        : latestScreening?.result === 'refer'
-                        ? colors.passportRefer
-                        : colors.passportSubtext,
-                  },
-                ]}
-              >
-                {latestScreening?.result === 'pass'
-                  ? t('passport.resultPass')
-                  : latestScreening?.result === 'refer'
-                    ? t('passport.resultRefer')
-                    : '—'}
-              </Text>
+              {latestEarEval ? (
+                <View style={{ alignItems: 'center', gap: 2 }}>
+                  <Text
+                    style={[
+                      styles.earMetricVal,
+                      styles.tabularNums,
+                      {
+                        color:
+                          latestEarEval.rightResult === 'pass'
+                            ? colors.passportPass
+                            : colors.passportRefer,
+                      },
+                    ]}
+                  >
+                    {`R: ${latestEarEval.rightResult === 'pass' ? t('screening.earPassBadge') : t('screening.earReferBadge')}`}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.earMetricVal,
+                      styles.tabularNums,
+                      {
+                        color:
+                          latestEarEval.leftResult === 'pass'
+                            ? colors.passportPass
+                            : colors.passportRefer,
+                      },
+                    ]}
+                  >
+                    {`L: ${latestEarEval.leftResult === 'pass' ? t('screening.earPassBadge') : t('screening.earReferBadge')}`}
+                  </Text>
+                </View>
+              ) : (
+                <Text
+                  style={[
+                    styles.metricVal,
+                    {
+                      color:
+                        latestScreening?.result === 'pass'
+                          ? colors.passportPass
+                          : latestScreening?.result === 'refer'
+                          ? colors.passportRefer
+                          : colors.passportSubtext,
+                    },
+                  ]}
+                >
+                  {latestScreening?.result === 'pass'
+                    ? t('passport.resultPass')
+                    : latestScreening?.result === 'refer'
+                      ? t('passport.resultRefer')
+                      : '—'}
+                </Text>
+              )}
               <Text style={styles.metricLabel}>{t('passport.latestResult')}</Text>
             </View>
           </View>
@@ -144,16 +183,16 @@ export default function HearingPassportScreen() {
         {/* Latest Audiogram Preview */}
         {latestScreening?.testType === 'audiometry' &&
           latestScreening.audiometry &&
-          !latestScreening.hasRedFlags && (
+          !latestScreening.hasRedFlags &&
+          latestEarEval && (
             <Card style={{ gap: 10 }}>
               <View style={styles.sectionHeaderRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                     {t('passport.latestAudiogram')}
                   </Text>
-                  <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
-                    {latestScreening.profile?.name || holderName} ·{' '}
-                    {getWhoGradeLabel(latestScreening.audiometry.whoGrade, lang)}
+                  <Text style={[TYPOGRAPHY.labelSm, styles.tabularNums, { color: colors.onSurfaceVariant }]}>
+                    {`${latestScreening.profile?.name || holderName} · ${t('screening.rightEarShort')}: ${latestEarEval.rightResult === 'pass' ? t('screening.earPassBadge') : t('screening.earReferBadge')} (${latestEarEval.rightPta4} dB) · ${t('screening.leftEarShort')}: ${latestEarEval.leftResult === 'pass' ? t('screening.earPassBadge') : t('screening.earReferBadge')} (${latestEarEval.leftPta4} dB)`}
                   </Text>
                 </View>
                 <Pressable
@@ -176,7 +215,6 @@ export default function HearingPassportScreen() {
                 rightThresholds={latestScreening.audiometry.rightThresholds}
                 leftNoResponse={latestScreening.audiometry.leftNoResponse}
                 rightNoResponse={latestScreening.audiometry.rightNoResponse}
-                showSpeechBanana={false}
               />
             </Card>
           )}
@@ -198,6 +236,10 @@ export default function HearingPassportScreen() {
             screenings.map((s) => {
               const isPass = s.result === 'pass';
               const isAudiometry = s.testType === 'audiometry' && Boolean(s.audiometry);
+              const earEval =
+                isAudiometry && s.audiometry && !s.hasRedFlags
+                  ? resolveEarEvaluations(s.audiometry, Boolean(s.hasRedFlags))
+                  : null;
               return (
                 <Pressable
                   key={s.id}
@@ -209,31 +251,96 @@ export default function HearingPassportScreen() {
                   }
                 >
                   <Card style={styles.historyCard}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                        <AppIcon
-                          name={isPass ? 'check_circle' : 'warning'}
-                          size={22}
-                          color={isPass ? colors.onSuccessContainer : colors.onWarningContainer}
-                        />
-                        <View style={{ flex: 1 }}>
-                          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                            {isPass ? t('screening.passTitle') : t('screening.referTitle')}
+                    {earEval ? (
+                      <View style={{ gap: 10 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>
+                            {s.profile?.name || holderName}
                           </Text>
-                          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
-                            {s.profile?.name ? `${s.profile.name} · ` : ''}
+                          <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                             {s.completedAt ? formatLongDate(s.completedAt, lang) : t('passport.recent')}
                           </Text>
                         </View>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                          <View
+                            style={[
+                              styles.resultPill,
+                              {
+                                backgroundColor:
+                                  earEval.rightResult === 'pass'
+                                    ? colors.successContainer
+                                    : colors.warningContainer,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                TYPOGRAPHY.labelSm,
+                                styles.tabularNums,
+                                {
+                                  color:
+                                    earEval.rightResult === 'pass'
+                                      ? colors.onSuccessContainer
+                                      : colors.onWarningContainer,
+                                },
+                              ]}
+                            >
+                              {`${t('screening.rightEarShort')}: ${earEval.rightResult === 'pass' ? t('screening.earPassBadge') : t('screening.earReferBadge')} · ${earEval.rightPta4} dB`}
+                            </Text>
+                          </View>
+                          <View
+                            style={[
+                              styles.resultPill,
+                              {
+                                backgroundColor:
+                                  earEval.leftResult === 'pass'
+                                    ? colors.successContainer
+                                    : colors.warningContainer,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                TYPOGRAPHY.labelSm,
+                                styles.tabularNums,
+                                {
+                                  color:
+                                    earEval.leftResult === 'pass'
+                                      ? colors.onSuccessContainer
+                                      : colors.onWarningContainer,
+                                },
+                              ]}
+                            >
+                              {`${t('screening.leftEarShort')}: ${earEval.leftResult === 'pass' ? t('screening.earPassBadge') : t('screening.earReferBadge')} · ${earEval.leftPta4} dB`}
+                            </Text>
+                          </View>
+                        </View>
                       </View>
-                      <View style={[styles.resultPill, { backgroundColor: isPass ? colors.successContainer : colors.warningContainer }]}>
-                        <Text style={[TYPOGRAPHY.labelSm, { color: isPass ? colors.onSuccessContainer : colors.onWarningContainer }]}>
-                          {isAudiometry && s.audiometry
-                            ? `${s.audiometry.betterEarPta4} dB HL`
-                            : `${s.totalScore} / 40`}
-                        </Text>
+                    ) : (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                          <AppIcon
+                            name={isPass ? 'check_circle' : 'warning'}
+                            size={22}
+                            color={isPass ? colors.onSuccessContainer : colors.onWarningContainer}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                              {isPass ? t('screening.passTitle') : t('screening.referTitle')}
+                            </Text>
+                            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
+                              {s.profile?.name ? `${s.profile.name} · ` : ''}
+                              {s.completedAt ? formatLongDate(s.completedAt, lang) : t('passport.recent')}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={[styles.resultPill, { backgroundColor: isPass ? colors.successContainer : colors.warningContainer }]}>
+                          <Text style={[TYPOGRAPHY.labelSm, { color: isPass ? colors.onSuccessContainer : colors.onWarningContainer }]}>
+                            {`${s.totalScore} / 40`}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
+                    )}
                   </Card>
                 </Pressable>
               );
@@ -368,6 +475,13 @@ const createStyles = (colors: ThemeColors) =>
     metricVal: {
       ...TYPOGRAPHY.titleMd,
       color: colors.passportText,
+    },
+    earMetricVal: {
+      ...TYPOGRAPHY.labelSm,
+      color: colors.passportText,
+    },
+    tabularNums: {
+      fontVariant: ['tabular-nums'],
     },
     metricLabel: {
       ...TYPOGRAPHY.labelSm,

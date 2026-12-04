@@ -8,10 +8,14 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
 import { HeadphoneVisual } from '@/components/HeadphoneVisual';
-import { useAudioHardware } from '@/screening/hardwareAdapter';
+import { HeadphoneGuardOverlay } from '@/components/HeadphoneGuardOverlay';
+import {
+  createRandomizedLrSequence,
+  useAudioHardware,
+} from '@/screening/hardwareAdapter';
 import { playCheckTone, stopActiveTone } from '@/screening/toneSynthesizer';
 import { useScreeningSessionStore } from '@/store/useScreeningSessionStore';
-import type { HeadphoneProfile } from '@/screening/types';
+import type { Ear, HeadphoneProfile } from '@/screening/types';
 import {
   RADIUS,
   SPACING,
@@ -21,7 +25,7 @@ import {
   type ThemeColors,
 } from '@/theme/tokens';
 
-type CheckPhase = 'connect' | 'lr_left' | 'lr_right' | 'driver_sweep';
+type CheckPhase = 'connect' | 'lr_verify' | 'driver_sweep';
 
 export default function HeadphoneCheckScreen() {
   const router = useRouter();
@@ -36,14 +40,19 @@ export default function HeadphoneCheckScreen() {
   const setHeadphoneVerified = useScreeningSessionStore((s) => s.setHeadphoneVerified);
   const setDriverCheckPassed = useScreeningSessionStore((s) => s.setDriverCheckPassed);
 
-  const initialPhase: CheckPhase = params.step === 'verify' ? 'lr_left' : 'connect';
+  const initialPhase: CheckPhase = params.step === 'verify' ? 'lr_verify' : 'connect';
   const [phase, setPhase] = useState<CheckPhase>(initialPhase);
+  const [lrSequence, setLrSequence] = useState<[Ear, Ear]>(() => createRandomizedLrSequence());
+  const [lrStepIndex, setLrStepIndex] = useState<0 | 1>(0);
   const [showNoHeadphoneModal, setShowNoHeadphoneModal] = useState(false);
   const [channelFeedback, setChannelFeedback] = useState<string | null>(null);
   const [isPlayingCheck, setIsPlayingCheck] = useState(false);
   const sweepRunIdRef = useRef(0);
 
-  // Auto-select Bluetooth profile if native OS detects Bluetooth route
+  const isNativeBlocked =
+    hardware.supportsNativeHeadphoneDetect && hardware.isHeadphoneConnected === false;
+
+  // Auto-select Bluetooth or Wired profile from live hardware route
   useEffect(() => {
     if (hardware.routeType === 'bluetooth') {
       setHeadphoneProfile('bluetooth_earbuds');
@@ -54,9 +63,14 @@ export default function HeadphoneCheckScreen() {
 
   useEffect(() => {
     if (params.step === 'verify') {
-      setPhase('lr_left');
+      const seq = createRandomizedLrSequence();
+      setLrSequence(seq);
+      setLrStepIndex(0);
+      setPhase('lr_verify');
       setChannelFeedback(null);
-      void handlePlayLeft();
+      if (!isNativeBlocked) {
+        void playLrTone(seq[0]);
+      }
     }
     return () => {
       sweepRunIdRef.current += 1;
@@ -64,6 +78,14 @@ export default function HeadphoneCheckScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.step]);
+
+  useEffect(() => {
+    if (isNativeBlocked && phase !== 'connect') {
+      sweepRunIdRef.current += 1;
+      void stopActiveTone();
+      setIsPlayingCheck(false);
+    }
+  }, [isNativeBlocked, phase]);
 
   const profiles: Array<{ id: HeadphoneProfile; label: string; icon: string }> = [
     { id: 'in_ear_wired', label: t('screening.hpWired'), icon: 'headphones' },
@@ -80,46 +102,36 @@ export default function HeadphoneCheckScreen() {
     router.push('/screening/volume');
   };
 
-  const handlePlayLeft = async () => {
+  const playLrTone = async (ear: Ear) => {
     setIsPlayingCheck(true);
     try {
-      await playCheckTone(1000, 'left', headphoneProfile);
+      await playCheckTone(1000, ear, headphoneProfile);
     } finally {
       setTimeout(() => setIsPlayingCheck(false), 700);
     }
   };
 
-  const handlePlayRight = async () => {
-    setIsPlayingCheck(true);
-    try {
-      await playCheckTone(1000, 'right', headphoneProfile);
-    } finally {
-      setTimeout(() => setIsPlayingCheck(false), 700);
-    }
-  };
-
-  const handleLeftAnswer = (choice: 'left' | 'right' | 'both') => {
-    if (choice === 'left') {
+  const handleLrAnswer = async (choice: 'left' | 'right' | 'both') => {
+    if (isNativeBlocked) return;
+    const expectedEar = lrSequence[lrStepIndex];
+    if (choice === expectedEar) {
       setChannelFeedback(null);
-      setPhase('lr_right');
-      void handlePlayRight();
+      if (lrStepIndex === 0) {
+        setLrStepIndex(1);
+        void playLrTone(lrSequence[1]);
+      } else {
+        setHeadphoneVerified(true);
+        setPhase('driver_sweep');
+        await playDriverSequence();
+      }
     } else {
       setChannelFeedback(t('screening.lrMismatchHint'));
-    }
-  };
-
-  const handleRightAnswer = async (choice: 'left' | 'right' | 'both') => {
-    if (choice === 'right') {
-      setChannelFeedback(null);
-      setHeadphoneVerified(true);
-      setPhase('driver_sweep');
-      await playDriverSequence();
-    } else {
-      setChannelFeedback(t('screening.lrMismatchHint'));
+      void playLrTone(expectedEar);
     }
   };
 
   const playDriverSequence = async () => {
+    if (isNativeBlocked) return;
     const runId = ++sweepRunIdRef.current;
     setIsPlayingCheck(true);
     try {
@@ -138,6 +150,10 @@ export default function HeadphoneCheckScreen() {
   };
 
   const handleDriverConfirm = async () => {
+    await hardware.refresh();
+    if (hardware.supportsNativeHeadphoneDetect && hardware.isHeadphoneConnected === false) {
+      return;
+    }
     sweepRunIdRef.current += 1;
     await stopActiveTone();
     setDriverCheckPassed(true);
@@ -147,13 +163,14 @@ export default function HeadphoneCheckScreen() {
   const connectionStatusText = hardware.supportsNativeHeadphoneDetect
     ? hardware.isHeadphoneConnected
       ? hardware.routeType === 'bluetooth'
-        ? t('screening.btConnected')
-        : t('screening.wiredConnected')
+        ? hardware.deviceName
+          ? `${t('screening.btConnected')} · ${hardware.deviceName}`
+          : t('screening.btConnected')
+        : hardware.deviceName
+          ? `${t('screening.wiredConnected')} · ${hardware.deviceName}`
+          : t('screening.wiredConnected')
       : t('screening.noHpDetected')
     : t('screening.hpManualCheckNote');
-
-  const isNativeBlocked =
-    hardware.supportsNativeHeadphoneDetect && hardware.isHeadphoneConnected === false;
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -162,6 +179,7 @@ export default function HeadphoneCheckScreen() {
         right={
           <Pressable
             onPress={() => {
+              sweepRunIdRef.current += 1;
               void stopActiveTone();
               router.replace('/screening');
             }}
@@ -273,6 +291,7 @@ export default function HeadphoneCheckScreen() {
             <View style={{ gap: 10, marginTop: SPACING.xs }}>
               <Button
                 label={t('common.continue')}
+                disabled={isNativeBlocked}
                 onPress={() => void handleContinueFromConnect()}
               />
               <Button
@@ -284,31 +303,34 @@ export default function HeadphoneCheckScreen() {
           </>
         )}
 
-        {(phase === 'lr_left' || phase === 'lr_right') && (
+        {phase === 'lr_verify' && (
           <>
+            {/* Blind check: activeEar is kept null so user relies purely on audio isolation */}
             <View style={styles.visualCenter}>
-              <HeadphoneVisual activeEar={phase === 'lr_left' ? 'left' : 'right'} size={200} />
+              <HeadphoneVisual activeEar={null} size={200} />
             </View>
 
             <Card style={{ gap: 12 }}>
+              <Text style={[TYPOGRAPHY.labelSm, styles.tabularNums, { color: colors.primary, textAlign: 'center' }]}>
+                {t('screening.lrStepProgress', { current: lrStepIndex + 1, total: 2 })}
+              </Text>
               <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, textAlign: 'center' }]}>
                 {t('screening.lrCheckTitle')}
               </Text>
               <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
-                {t('screening.lrCheckPrompt')}
+                {t('screening.lrBlindPrompt')}
               </Text>
 
               <Button
                 variant="secondary"
                 icon="volume_up"
+                disabled={isNativeBlocked}
                 label={
                   isPlayingCheck
                     ? t('screening.playingTone')
                     : t('screening.replayCheckTone')
                 }
-                onPress={() =>
-                  void (phase === 'lr_left' ? handlePlayLeft() : handlePlayRight())
-                }
+                onPress={() => void playLrTone(lrSequence[lrStepIndex])}
               />
 
               {channelFeedback && (
@@ -324,32 +346,23 @@ export default function HeadphoneCheckScreen() {
                 <Button
                   variant="outline"
                   label={t('screening.leftEar')}
-                  onPress={() =>
-                    phase === 'lr_left'
-                      ? handleLeftAnswer('left')
-                      : void handleRightAnswer('left')
-                  }
+                  disabled={isNativeBlocked}
+                  onPress={() => void handleLrAnswer('left')}
                   style={{ flex: 1 }}
                 />
                 <Button
                   variant="outline"
                   label={t('screening.rightEar')}
-                  onPress={() =>
-                    phase === 'lr_left'
-                      ? handleLeftAnswer('right')
-                      : void handleRightAnswer('right')
-                  }
+                  disabled={isNativeBlocked}
+                  onPress={() => void handleLrAnswer('right')}
                   style={{ flex: 1 }}
                 />
               </View>
               <Button
                 variant="ghost"
                 label={t('screening.bothOrCantTell')}
-                onPress={() =>
-                  phase === 'lr_left'
-                    ? handleLeftAnswer('both')
-                    : void handleRightAnswer('both')
-                }
+                disabled={isNativeBlocked}
+                onPress={() => void handleLrAnswer('both')}
               />
             </Card>
           </>
@@ -382,18 +395,30 @@ export default function HeadphoneCheckScreen() {
               <Button
                 variant="secondary"
                 icon="volume_up"
+                disabled={isNativeBlocked}
                 label={isPlayingCheck ? t('screening.playingTone') : t('screening.replayDriverSweep')}
                 onPress={() => void playDriverSequence()}
               />
 
               <Button
                 label={t('screening.driverCheckConfirm')}
+                disabled={isNativeBlocked}
                 onPress={() => void handleDriverConfirm()}
               />
             </Card>
           </>
         )}
       </ScrollView>
+
+      <HeadphoneGuardOverlay
+        visible={phase !== 'connect' && isNativeBlocked}
+        onRefresh={() => void hardware.refresh()}
+        onExit={() => {
+          sweepRunIdRef.current += 1;
+          void stopActiveTone();
+          router.replace('/screening');
+        }}
+      />
 
       {/* Strict Headphone Required Warning Modal */}
       <Modal

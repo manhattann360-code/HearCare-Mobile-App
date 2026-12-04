@@ -1,0 +1,10 @@
+{
+  "name": "hearcare-audio-guard",
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["HearCareAudioGuardModule"]
+  },
+  "android": {
+    "modules": ["tz.hearcare.audioguard.HearCareAudioGuardModule"]
+  }
+}

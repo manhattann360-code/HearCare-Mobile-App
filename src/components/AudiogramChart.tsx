@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
   Line,
-  Polygon,
   Polyline,
   Rect,
   Text as SvgText,
@@ -29,13 +28,12 @@ interface AudiogramChartProps {
   rightThresholds: EarThresholds;
   leftNoResponse?: NoResponseMap;
   rightNoResponse?: NoResponseMap;
-  showSpeechBanana?: boolean;
   compact?: boolean;
 }
 
-const DB_TICKS = [0, 20, 40, 60, 80, 100];
+const DB_TICKS = [-10, 25, 40, 55, 70, 90, 110];
 const DB_MIN = -10;
-const DB_MAX = 100;
+const DB_MAX = 110;
 
 const FREQ_LABELS: Record<TestFrequency, string> = {
   125: '125',
@@ -53,11 +51,10 @@ export function AudiogramChart({
   rightThresholds,
   leftNoResponse = {},
   rightNoResponse = {},
-  showSpeechBanana = true,
   compact = false,
 }: AudiogramChartProps) {
   const { t } = useTranslation();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
   const rightColor = colors.earRight;
@@ -86,20 +83,6 @@ export function AudiogramChart({
   const gridStroke = colors.outlineVariant;
   const axisText = colors.onSurfaceVariant;
 
-  // Speech banana polygon points (250..4000 Hz, ~20..55 dB HL)
-  const speechBananaPoints = [
-    `${xForHz(250)},${yForDb(22)}`,
-    `${xForHz(500)},${yForDb(18)}`,
-    `${xForHz(1000)},${yForDb(20)}`,
-    `${xForHz(2000)},${yForDb(22)}`,
-    `${xForHz(4000)},${yForDb(28)}`,
-    `${xForHz(4000)},${yForDb(54)}`,
-    `${xForHz(2000)},${yForDb(55)}`,
-    `${xForHz(1000)},${yForDb(52)}`,
-    `${xForHz(500)},${yForDb(48)}`,
-    `${xForHz(250)},${yForDb(44)}`,
-  ].join(' ');
-
   const rightPoly = AUDIOGRAM_FREQUENCIES.map(
     (hz) => `${xForHz(hz)},${yForDb(rightThresholds[hz] ?? 20)}`,
   ).join(' ');
@@ -111,51 +94,55 @@ export function AudiogramChart({
   return (
     <View style={styles.container}>
       <Svg width="100%" viewBox={`0 0 ${width} ${height}`}>
-        {/* WHO Hearing Severity Background Bands */}
+        {/* Calibrated Hearing Severity Background Bands */}
         <Rect
           x={padLeft}
           y={yForDb(DB_MIN)}
           width={plotW}
-          height={yForDb(20) - yForDb(DB_MIN)}
+          height={yForDb(25) - yForDb(DB_MIN)}
           fill={colors.bandNormal}
           fillOpacity={0.65}
         />
         <Rect
           x={padLeft}
-          y={yForDb(20)}
+          y={yForDb(25)}
           width={plotW}
-          height={yForDb(35) - yForDb(20)}
+          height={yForDb(40) - yForDb(25)}
           fill={colors.bandMild}
           fillOpacity={0.7}
         />
         <Rect
           x={padLeft}
-          y={yForDb(35)}
+          y={yForDb(40)}
           width={plotW}
-          height={yForDb(65) - yForDb(35)}
+          height={yForDb(55) - yForDb(40)}
           fill={colors.bandModerate}
           fillOpacity={0.55}
         />
         <Rect
           x={padLeft}
-          y={yForDb(65)}
+          y={yForDb(55)}
           width={plotW}
-          height={yForDb(DB_MAX) - yForDb(65)}
+          height={yForDb(70) - yForDb(55)}
+          fill={colors.bandModeratelySevere}
+          fillOpacity={0.6}
+        />
+        <Rect
+          x={padLeft}
+          y={yForDb(70)}
+          width={plotW}
+          height={yForDb(90) - yForDb(70)}
           fill={colors.bandSevere}
           fillOpacity={0.55}
         />
-
-        {/* Speech Banana Overlay */}
-        {showSpeechBanana && (
-          <Polygon
-            points={speechBananaPoints}
-            fill={colors.primary}
-            fillOpacity={isDark ? 0.16 : 0.11}
-            stroke={colors.primary}
-            strokeOpacity={0.28}
-            strokeWidth={1}
-          />
-        )}
+        <Rect
+          x={padLeft}
+          y={yForDb(90)}
+          width={plotW}
+          height={yForDb(DB_MAX) - yForDb(90)}
+          fill={colors.bandProfound}
+          fillOpacity={0.6}
+        />
 
         {/* Horizontal dB Grid Lines & Labels */}
         {DB_TICKS.map((db) => {
@@ -167,9 +154,9 @@ export function AudiogramChart({
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke={db === 20 ? colors.success : gridStroke}
-                strokeWidth={db === 20 ? 1.2 : 1}
-                strokeDasharray={db === 20 ? '4 3' : undefined}
+                stroke={db === 25 ? colors.success : gridStroke}
+                strokeWidth={db === 25 ? 1.2 : 1}
+                strokeDasharray={db === 25 ? '4 3' : undefined}
               />
               <SvgText
                 x={padLeft - 6}
@@ -308,19 +295,6 @@ export function AudiogramChart({
             {t('screening.leftEar')} (X)
           </Text>
         </View>
-        {showSpeechBanana && !compact && (
-          <View style={styles.legendItem}>
-            <View
-              style={[
-                styles.bananaSwatch,
-                { backgroundColor: colors.primaryContainer, borderColor: colors.primary },
-              ]}
-            />
-            <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
-              {t('screening.speechZone')}
-            </Text>
-          </View>
-        )}
       </View>
 
       {/* Accessible Numeric Thresholds Table (Full Mode) */}
@@ -381,12 +355,6 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: 6,
       borderWidth: 2,
       backgroundColor: colors.surface,
-    },
-    bananaSwatch: {
-      width: 14,
-      height: 10,
-      borderRadius: 3,
-      borderWidth: 1,
     },
     table: {
       marginTop: SPACING.xs,

@@ -101,6 +101,25 @@ export function openPhone(phone: string) {
   if (clean) void Linking.openURL(`tel:${clean}`);
 }
 
+const PLACEHOLDER_WHATSAPP_NUMBERS = new Set(['255700000000', '255712345678']);
+
+/**
+ * Resolves the HearCare WhatsApp support number from EXPO_PUBLIC_SUPPORT_WHATSAPP (.env)
+ * first, falling back to backend /config only when it is not a dummy placeholder.
+ */
+export function getSupportWhatsappNumber(backendSupportWhatsapp?: string | null): string {
+  const fromEnv = process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP?.trim() ?? '';
+  if (fromEnv.replace(/[^\d]/g, '').length >= 7) {
+    return fromEnv;
+  }
+  const fromBackend = backendSupportWhatsapp?.trim() ?? '';
+  const backendDigits = fromBackend.replace(/[^\d]/g, '');
+  if (backendDigits.length >= 7 && !PLACEHOLDER_WHATSAPP_NUMBERS.has(backendDigits)) {
+    return fromBackend;
+  }
+  return '';
+}
+
 export function openWhatsApp(phone: string, text?: string) {
   const digits = phone.replace(/[^\d]/g, '');
   if (!digits) return;

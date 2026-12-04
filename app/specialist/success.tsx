@@ -89,8 +89,13 @@ export default function SpecialistSuccessScreen() {
           ))}
         </Card>
 
-        <View style={{ marginTop: 'auto', paddingTop: 12 }}>
+        <View style={{ marginTop: 'auto', paddingTop: 12, gap: 10 }}>
           <Button
+            label={t('specialistPortal.viewApplicationStatus')}
+            onPress={() => router.replace('/specialist/status')}
+          />
+          <Button
+            variant="outline"
             label={t('specialist.backHome')}
             onPress={() => router.replace('/(tabs)')}
           />

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
-import type { AppConfig, Lang, User } from '@/api/types';
+import type { AppConfig, Lang, SpecialistMe, User } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
 import { openPhone } from '@/utils/time';
 import { TopBar } from '@/components/TopBar';
@@ -43,6 +43,12 @@ export default function ProfileSettingsScreen() {
   const [infoSheet, setInfoSheet] = useState<'about' | 'privacy' | 'terms' | null>(null);
 
   const cfg = useQuery({ queryKey: ['config'], queryFn: () => api.get<AppConfig>('/config') });
+  const specialistMe = useQuery({
+    queryKey: ['specialist-me', accessToken],
+    queryFn: () => api.get<SpecialistMe>('/specialist/me'),
+    enabled: !!accessToken,
+  });
+  const spState = specialistMe.data?.state ?? 'none';
 
   const toggleReminders = async (v: boolean) => {
     if (!user) return;
@@ -201,25 +207,56 @@ export default function ProfileSettingsScreen() {
           </Card>
         )}
 
-        <Card soft style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={styles.specialistIcon}>
-            <AppIcon name="medical_services" size={22} color={colors.primary} />
-          </View>
-          <Pressable
-            onPress={() => router.push('/specialist/register')}
-            accessibilityRole="button"
-            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                {t('specialist.entryTitle')}
-              </Text>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
-                {t('specialist.entrySub')}
-              </Text>
+        <Card soft style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={styles.specialistIcon}>
+              <AppIcon name="medical_services" size={22} color={colors.primary} />
             </View>
-            <AppIcon name="chevron_right" size={22} color={colors.primary} />
-          </Pressable>
+            <Pressable
+              onPress={() =>
+                router.push(
+                  spState === 'approved'
+                    ? '/specialist/dashboard'
+                    : spState === 'pending' || spState === 'rejected'
+                      ? '/specialist/status'
+                      : '/specialist/register',
+                )
+              }
+              accessibilityRole="button"
+              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                  {spState === 'approved'
+                    ? t('specialistPortal.dashboardTitle')
+                    : spState === 'pending' || spState === 'rejected'
+                      ? t('specialistPortal.statusTitle')
+                      : t('specialist.entryTitle')}
+                </Text>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                  {spState === 'approved'
+                    ? t('specialistPortal.dashboardEntrySub')
+                    : spState === 'pending'
+                      ? t('specialistPortal.statusPendingTitle')
+                      : spState === 'rejected'
+                        ? t('specialistPortal.statusRejectedTitle')
+                        : t('specialist.entrySub')}
+                </Text>
+              </View>
+              <AppIcon name="chevron_right" size={22} color={colors.primary} />
+            </Pressable>
+          </View>
+          {spState === 'none' && (
+            <Pressable
+              onPress={() => router.push('/specialist/status')}
+              accessibilityRole="button"
+              style={{ paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.outlineVariant }}
+            >
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                {t('specialistPortal.checkStatusLink')}
+              </Text>
+            </Pressable>
+          )}
         </Card>
 
         <Card style={{ paddingVertical: 4 }}>
