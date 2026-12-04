@@ -448,7 +448,7 @@ class HearCareAudioGuardModule : Module() {
       track.setPlaybackPositionUpdateListener(object : AudioTrack.OnPlaybackPositionUpdateListener {
         override fun onMarkerReached(finishedTrack: AudioTrack?) {
           synchronized(toneLock) {
-            if (activeTrack === finishedTrack) {
+            if (finishedTrack != null && activeTrack === finishedTrack) {
               activeTrack = null
               try {
                 finishedTrack.stop()
