@@ -56,6 +56,12 @@ export default function ProfileSettingsScreen() {
     setUser(updated);
   };
 
+  const toggleHearingAid = async (v: boolean) => {
+    if (!user) return;
+    const updated = await api.patch<User>('/me', { usesHearingAid: v });
+    setUser(updated);
+  };
+
   const saveName = async () => {
     const updated = await api.patch<User>('/me', { name: nameInput.trim() });
     setUser(updated);
@@ -71,7 +77,7 @@ export default function ProfileSettingsScreen() {
         onPress: async () => {
           await api.del('/me');
           await logout();
-          router.replace('/(tabs)');
+          router.replace('/(auth)/login');
         },
       },
     ]);
@@ -88,24 +94,49 @@ export default function ProfileSettingsScreen() {
       <TopBar title={t('profile.title')} />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {user ? (
-          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Avatar initials={user.initials || 'HC'} size={64} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                {user.name || t('profile.defaultUser')}
-              </Text>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
-                {user.phone}
-              </Text>
+          <Card style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <Avatar uri={user.photoUrl} initials={user.initials || 'HC'} size={64} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                  {user.name || t('profile.defaultUser')}
+                </Text>
+                {!!user.email && (
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]} numberOfLines={1}>
+                    {user.email}
+                  </Text>
+                )}
+                {user.phoneVerified && user.phone ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                    <AppIcon name="verified" size={14} color={colors.success} />
+                    <Text style={[TYPOGRAPHY.labelSm, { color: colors.success }]}>
+                      {user.phone}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Pressable
+                onPress={() => {
+                  setNameInput(user.name);
+                  setEditOpen(true);
+                }}
+              >
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>{t('common.edit')}</Text>
+              </Pressable>
             </View>
-            <Pressable
-              onPress={() => {
-                setNameInput(user.name);
-                setEditOpen(true);
-              }}
-            >
-              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>{t('common.edit')}</Text>
-            </Pressable>
+            {!user.phoneVerified && (
+              <Button
+                label={t('auth.addVerifyPhone')}
+                variant="secondary"
+                icon="phone_android"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(auth)/verify-phone',
+                    params: { mode: 'general', redirectTo: '/profile' },
+                  })
+                }
+              />
+            )}
           </Card>
         ) : (
           <Card soft style={{ gap: 12 }}>
@@ -113,8 +144,8 @@ export default function ProfileSettingsScreen() {
               {t('profile.guestTitle')}
             </Text>
             <Button
-              label={t('auth.signInPhone')}
-              onPress={() => router.push({ pathname: '/(auth)/phone', params: { redirectTo: '/profile' } })}
+              label={t('auth.continueWithGoogle')}
+              onPress={() => router.replace('/(auth)/login')}
             />
           </Card>
         )}
@@ -207,57 +238,68 @@ export default function ProfileSettingsScreen() {
           </Card>
         )}
 
-        <Card soft style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={styles.specialistIcon}>
-              <AppIcon name="medical_services" size={22} color={colors.primary} />
-            </View>
-            <Pressable
-              onPress={() =>
-                router.push(
-                  spState === 'approved'
-                    ? '/specialist/dashboard'
-                    : spState === 'pending' || spState === 'rejected'
-                      ? '/specialist/status'
-                      : '/specialist/register',
-                )
-              }
-              accessibilityRole="button"
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                  {spState === 'approved'
-                    ? t('specialistPortal.dashboardTitle')
-                    : spState === 'pending' || spState === 'rejected'
-                      ? t('specialistPortal.statusTitle')
-                      : t('specialist.entryTitle')}
-                </Text>
-                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
-                  {spState === 'approved'
-                    ? t('specialistPortal.dashboardEntrySub')
-                    : spState === 'pending'
-                      ? t('specialistPortal.statusPendingTitle')
-                      : spState === 'rejected'
-                        ? t('specialistPortal.statusRejectedTitle')
-                        : t('specialist.entrySub')}
-                </Text>
-              </View>
-              <AppIcon name="chevron_right" size={22} color={colors.primary} />
-            </Pressable>
-          </View>
-          {spState === 'none' && (
-            <Pressable
-              onPress={() => router.push('/specialist/status')}
-              accessibilityRole="button"
-              style={{ paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.outlineVariant }}
-            >
-              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
-                {t('specialistPortal.checkStatusLink')}
+        {user && (
+          <Card style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <AppIcon name="hearing_aid" size={22} color={colors.primary} />
+              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>
+                {t('followUp.usesHearingAidToggle')}
               </Text>
-            </Pressable>
-          )}
-        </Card>
+              <Switch
+                value={Boolean(user.usesHearingAid)}
+                onValueChange={(v) => void toggleHearingAid(v)}
+                trackColor={{ false: colors.outline, true: colors.primary }}
+                thumbColor={colors.onPrimary}
+              />
+            </View>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
+              {t('followUp.usesHearingAidHint')}
+            </Text>
+          </Card>
+        )}
+
+        {user?.role === 'specialist' && (
+          <Card soft style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={styles.specialistIcon}>
+                <AppIcon name="medical_services" size={22} color={colors.primary} />
+              </View>
+              <Pressable
+                onPress={() =>
+                  router.push(
+                    spState === 'approved'
+                      ? '/specialist/dashboard'
+                      : spState === 'pending' || spState === 'rejected'
+                        ? '/specialist/status'
+                        : '/specialist/register',
+                  )
+                }
+                accessibilityRole="button"
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                    {spState === 'approved'
+                      ? t('specialistPortal.dashboardTitle')
+                      : spState === 'pending' || spState === 'rejected'
+                        ? t('specialistPortal.statusTitle')
+                        : t('specialist.entryTitle')}
+                  </Text>
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                    {spState === 'approved'
+                      ? t('specialistPortal.dashboardEntrySub')
+                      : spState === 'pending'
+                        ? t('specialistPortal.statusPendingTitle')
+                        : spState === 'rejected'
+                          ? t('specialistPortal.statusRejectedTitle')
+                          : t('specialist.entrySub')}
+                  </Text>
+                </View>
+                <AppIcon name="chevron_right" size={22} color={colors.primary} />
+              </Pressable>
+            </View>
+          </Card>
+        )}
 
         <Card style={{ paddingVertical: 4 }}>
           {[
@@ -292,7 +334,7 @@ export default function ProfileSettingsScreen() {
               icon="logout"
               onPress={async () => {
                 await logout();
-                router.replace('/(tabs)');
+                router.replace('/(auth)/login');
               }}
             />
             <Pressable

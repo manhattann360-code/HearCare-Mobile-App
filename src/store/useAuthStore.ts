@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import type { Lang, User } from '@/api/types';
 import { api, registerApiAuthHooks } from '@/api/client';
+import { signOutGoogleNative } from '@/auth/google';
 import i18n from '@/i18n';
 
 const ACCESS_KEY = 'hc_access_token';
@@ -11,6 +12,12 @@ const REFRESH_KEY = 'hc_refresh_token';
 const LANG_KEY = 'hc_language';
 const ONBOARDED_KEY = 'hc_onboarded';
 const TIP_DISMISSED_KEY = 'hc_tip_dismissed_day';
+
+let onSessionClearedCallback: (() => void) | null = null;
+
+export function registerOnSessionCleared(cb: () => void) {
+  onSessionClearedCallback = cb;
+}
 
 async function setSecure(k: string, v: string | null) {
   try {
@@ -43,13 +50,20 @@ interface AuthState {
   accessToken: string | null;
   refreshToken: string | null;
   user: User | null;
+  needsRoleSelection: boolean;
   tipDismissedDay: string | null;
 
   hydrate: () => Promise<void>;
   setLanguage: (lang: Lang) => Promise<void>;
   completeOnboarding: () => Promise<void>;
   dismissTipToday: (dayKey: string) => Promise<void>;
-  setSession: (accessToken: string, refreshToken: string, user: User) => Promise<void>;
+  setSession: (
+    accessToken: string,
+    refreshToken: string,
+    user: User,
+    opts?: { needsRoleSelection?: boolean },
+  ) => Promise<void>;
+  setNeedsRoleSelection: (needs: boolean) => void;
   refreshUser: () => Promise<void>;
   setUser: (user: User) => void;
   logout: () => Promise<void>;
@@ -62,6 +76,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,
   refreshToken: null,
   user: null,
+  needsRoleSelection: false,
   tipDismissedDay: null,
 
   hydrate: async () => {
@@ -83,12 +98,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         tipDismissedDay: tipDay,
       });
 
-      if (access) {
+      if (access || refresh) {
         try {
+          // If the 15-min access token expired, api.get('/me') transparently uses the 30-day refresh token.
           const user = await api.get<User>('/me');
           set({ user });
         } catch {
-          // if refresh hook cleared tokens, user remains null
+          // If the 30-day refresh token expired, onAuthFailed clears tokens and user remains null.
         }
       }
     } catch (e) {
@@ -122,10 +138,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await AsyncStorage.setItem(TIP_DISMISSED_KEY, dayKey);
   },
 
-  setSession: async (accessToken, refreshToken, user) => {
+  setSession: async (accessToken, refreshToken, user, opts) => {
     await Promise.all([setSecure(ACCESS_KEY, accessToken), setSecure(REFRESH_KEY, refreshToken)]);
-    set({ accessToken, refreshToken, user });
+    set({
+      accessToken,
+      refreshToken,
+      user,
+      needsRoleSelection: Boolean(opts?.needsRoleSelection),
+    });
   },
+
+  setNeedsRoleSelection: (needs) => set({ needsRoleSelection: needs }),
 
   refreshUser: async () => {
     if (!get().accessToken) return;
@@ -140,8 +163,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (rt) {
       api.post('/auth/logout', { refreshToken: rt }).catch(() => {});
     }
-    await Promise.all([setSecure(ACCESS_KEY, null), setSecure(REFRESH_KEY, null)]);
-    set({ accessToken: null, refreshToken: null, user: null });
+    await Promise.all([
+      setSecure(ACCESS_KEY, null),
+      setSecure(REFRESH_KEY, null),
+      signOutGoogleNative(),
+    ]);
+    set({ accessToken: null, refreshToken: null, user: null, needsRoleSelection: false });
+    onSessionClearedCallback?.();
   },
 }));
 
@@ -154,7 +182,17 @@ registerApiAuthHooks({
     useAuthStore.setState({ accessToken, refreshToken });
   },
   onAuthFailed: async () => {
-    await Promise.all([setSecure(ACCESS_KEY, null), setSecure(REFRESH_KEY, null)]);
-    useAuthStore.setState({ accessToken: null, refreshToken: null, user: null });
+    await Promise.all([
+      setSecure(ACCESS_KEY, null),
+      setSecure(REFRESH_KEY, null),
+      signOutGoogleNative(),
+    ]);
+    useAuthStore.setState({
+      accessToken: null,
+      refreshToken: null,
+      user: null,
+      needsRoleSelection: false,
+    });
+    onSessionClearedCallback?.();
   },
 });

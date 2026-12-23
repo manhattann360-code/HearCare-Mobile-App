@@ -484,6 +484,7 @@ class HearCareAudioGuardModule : Module() {
       } catch (_: Throwable) {
       }
       try {
+        track.setVolume(0f)
         track.pause()
         track.flush()
         track.stop()

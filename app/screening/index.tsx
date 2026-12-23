@@ -50,6 +50,13 @@ export default function ScreeningLandingScreen() {
   };
 
   const handleStart = async () => {
+    if (!user?.phoneVerified) {
+      router.push({
+        pathname: '/(auth)/verify-phone',
+        params: { mode: 'screening', redirectTo: '/screening' },
+      });
+      return;
+    }
     if (hasRedFlags) {
       setSubmittingUrgent(true);
       const urgentInput = {

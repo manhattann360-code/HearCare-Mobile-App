@@ -8,6 +8,7 @@ import { api } from '@/api/client';
 import type { AppConfig, AudiologistSummary, Service } from '@/api/types';
 import { useSpecialistMode } from '@/hooks/useSpecialistMode';
 import { useAuthStore } from '@/store/useAuthStore';
+import { usePhoneGate } from '@/hooks/usePhoneGate';
 import { useBookingStore, type FindFilters } from '@/store/useBookingStore';
 import { openPhone } from '@/utils/time';
 import { AppIcon } from '@/components/AppIcon';
@@ -32,6 +33,8 @@ export default function DoctorsTabScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
+  const user = useAuthStore((s) => s.user);
+  const { navigateWithPhoneGate } = usePhoneGate();
   const { isSpecialist } = useSpecialistMode();
 
   useEffect(() => {
@@ -248,7 +251,7 @@ export default function DoctorsTabScreen() {
                 onOpenProfile={() => router.push(`/audiologist/${a.id}`)}
                 onBook={() => {
                   startBooking(a);
-                  router.push(`/book/${a.id}/datetime`);
+                  navigateWithPhoneGate(`/book/${a.id}/datetime`, 'booking');
                 }}
                 onCall={() => setContactTarget({ name: a.clinic.name, phone: cfg.data?.supportPhone || '' })}
               />
@@ -256,14 +259,15 @@ export default function DoctorsTabScreen() {
           </View>
         )}
 
-        <Pressable
-          onPress={() => router.push('/specialist/register')}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.joinCard,
-            pressed && { borderColor: colors.primary },
-          ]}
-        >
+        {user?.role === 'specialist' && (
+          <Pressable
+            onPress={() => router.push('/specialist/register')}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.joinCard,
+              pressed && { borderColor: colors.primary },
+            ]}
+          >
           <View style={styles.joinIcon}>
             <AppIcon name="medical_services" size={22} color={colors.primary} />
           </View>
@@ -277,6 +281,7 @@ export default function DoctorsTabScreen() {
           </View>
           <AppIcon name="chevron_right" size={20} color={colors.primary} />
         </Pressable>
+        )}
       </ScrollView>
 
       {/* Filter Bottom Sheet */}

@@ -59,7 +59,8 @@
         {
           "photosPermission": "Allow HearCare to access your photos to upload a specialist profile picture."
         }
-      ]
+      ],
+      "@react-native-google-signin/google-signin"
     ],
     "experiments": {
       "typedRoutes": false

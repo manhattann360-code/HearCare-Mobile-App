@@ -10,10 +10,12 @@ import type {
   AppNotification,
   Appointment,
   Lang,
+  NextCareSummary,
   Region,
   SpecialistAppointment,
 } from '@/api/types';
 import { useSpecialistMode } from '@/hooks/useSpecialistMode';
+import { usePhoneGate } from '@/hooks/usePhoneGate';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useBookingStore } from '@/store/useBookingStore';
 import {
@@ -26,6 +28,8 @@ import {
 } from '@/utils/time';
 import { HearCareLogo } from '@/components/HearCareLogo';
 import { AppIcon } from '@/components/AppIcon';
+import { NextCareCard } from '@/components/NextCareCard';
+import { NeedHelpButton } from '@/components/NeedHelpSheet';
 import { SkeletonList } from '@/components/StateViews';
 import {
   RADIUS,
@@ -73,6 +77,12 @@ export default function HomeDashboardScreen() {
   const upcoming = useQuery({
     queryKey: ['appointments', 'upcoming', accessToken, lang],
     queryFn: () => api.get<Appointment[]>('/appointments', { scope: 'upcoming' }),
+    enabled: !!accessToken && !isSpecialist && !isResolvingRole,
+  });
+
+  const nextCareQuery = useQuery({
+    queryKey: ['next-care', accessToken, lang],
+    queryFn: () => api.get<NextCareSummary>('/me/next-care'),
     enabled: !!accessToken && !isSpecialist && !isResolvingRole,
   });
 
@@ -154,6 +164,7 @@ export default function HomeDashboardScreen() {
   }, [rotatingTips.length]);
 
   const currentTip = rotatingTips[activeTipIdx % rotatingTips.length];
+  const { navigateWithPhoneGate } = usePhoneGate();
 
   const nextAppt = upcoming.data?.[0] ?? null;
   const unreadCount = notifs.data?.meta?.unread ?? 0;
@@ -223,14 +234,17 @@ export default function HomeDashboardScreen() {
       desc: t('home.passportDesc'),
       onPress: () => router.push('/passport'),
     },
-    {
-      id: 'aid',
-      icon: 'hearing_aid',
-      title: t('home.myHearingAid'),
-      desc: t('home.aidDesc'),
-      badge: t('home.comingSoon'),
-      onPress: () => router.push('/hearing-aid'),
-    },
+    ...(user?.usesHearingAid
+      ? [
+          {
+            id: 'aid',
+            icon: 'hearing_aid',
+            title: t('followUp.hearingAidCheckTitle'),
+            desc: t('followUp.hearingAidCheckSub'),
+            onPress: () => router.push('/hearing-aid'),
+          },
+        ]
+      : []),
     {
       id: 'talk',
       icon: 'support_agent',
@@ -738,7 +752,7 @@ export default function HomeDashboardScreen() {
             </View>
 
             <Pressable
-              onPress={() => router.push('/screening')}
+              onPress={() => navigateWithPhoneGate('/screening', 'screening')}
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.primaryCta,
@@ -752,8 +766,15 @@ export default function HomeDashboardScreen() {
             </Pressable>
           </View>
 
-          {/* 2. Upcoming Appointment (when booked) */}
-          {nextAppt && (
+          {/* Permanent Need Help quick bar */}
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+            <NeedHelpButton />
+          </View>
+
+          {/* 2. Next Care (Upcoming / Missed / Follow-Up Report) */}
+          {nextCareQuery.data ? (
+            <NextCareCard data={nextCareQuery.data} />
+          ) : nextAppt ? (
             <View style={[styles.nextApptCard, cardShadow]}>
               <View style={styles.nextApptHeader}>
                 <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
@@ -812,7 +833,7 @@ export default function HomeDashboardScreen() {
                 </Pressable>
               </View>
             </View>
-          )}
+          ) : null}
 
           {/* 3. Find a Hearing Clinic Near Me + Region Quick Filters */}
           <View style={styles.section}>
@@ -891,7 +912,7 @@ export default function HomeDashboardScreen() {
                         <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                           {item.title}
                         </Text>
-                        {'badge' in item && item.badge ? (
+                        {'badge' in item && typeof item.badge === 'string' && item.badge ? (
                           <View style={styles.comingSoonPill}>
                             <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
                               {item.badge}

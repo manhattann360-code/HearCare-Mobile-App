@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '@/api/client';
 import type { User } from '@/api/types';
@@ -10,25 +9,24 @@ import { RADIUS, TYPOGRAPHY, useTheme } from '@/theme/tokens';
 import { BottomSheet } from './BottomSheet';
 import { Input } from './Input';
 import { Button } from './Button';
-import { AppIcon } from './AppIcon';
 
-export function SignInSheet({
+export function PhoneVerifySheet({
   visible,
   onClose,
-  onSignedIn,
+  onVerified,
+  reason = 'booking',
 }: {
   visible: boolean;
   onClose: () => void;
-  onSignedIn: () => void;
+  onVerified: () => void;
+  reason?: 'screening' | 'booking' | 'general';
 }) {
-  const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const setSession = useAuthStore((s) => s.setSession);
+  const setUser = useAuthStore((s) => s.setUser);
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phoneInput, setPhoneInput] = useState('');
   const [e164, setE164] = useState('');
-  const [consent, setConsent] = useState(true);
   const [code, setCode] = useState('');
   const [devHint, setDevHint] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -48,14 +46,10 @@ export function SignInSheet({
       setError(t('auth.phoneInvalid'));
       return;
     }
-    if (!consent) {
-      setError(t('auth.consentRequired'));
-      return;
-    }
     setError('');
     setLoading(true);
     try {
-      const res = await api.post<{ ok: boolean; devCode?: string }>('/auth/request-otp', {
+      const res = await api.post<{ ok: boolean; devCode?: string }>('/auth/phone/request-otp', {
         phone: normalized,
       });
       setE164(normalized);
@@ -76,15 +70,15 @@ export function SignInSheet({
     setError('');
     setLoading(true);
     try {
-      const res = await api.post<{ accessToken: string; refreshToken: string; user: User }>(
-        '/auth/verify-otp',
-        { phone: e164, code: code.trim() },
-      );
-      await setSession(res.accessToken, res.refreshToken, res.user);
+      const res = await api.post<{ user: User }>('/auth/phone/verify-otp', {
+        phone: e164,
+        code: code.trim(),
+      });
+      setUser(res.user);
       setStep('phone');
       setCode('');
       setDevHint(null);
-      onSignedIn();
+      onVerified();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.errorBody'));
     } finally {
@@ -92,56 +86,31 @@ export function SignInSheet({
     }
   };
 
+  const helpCopy =
+    reason === 'screening'
+      ? t('auth.verifyPhoneScreeningBody')
+      : reason === 'booking'
+        ? t('auth.verifyPhoneBookingBody')
+        : t('auth.verifyPhoneGeneralBody');
+
   return (
-    <BottomSheet visible={visible} onClose={resetAndClose} title={t('auth.signInToBook')}>
+    <BottomSheet visible={visible} onClose={resetAndClose} title={t('auth.verifyPhoneTitle')}>
       {step === 'phone' ? (
         <View style={{ gap: 14 }}>
-          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
-            {t('auth.phoneHelp')}
-          </Text>
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>{helpCopy}</Text>
           <Input
             label={t('auth.phoneTitle')}
             leftPrefix="+255"
             placeholder={t('auth.phonePlaceholder')}
             keyboardType="phone-pad"
             value={phoneInput}
-            onChangeText={setPhoneInput}
+            onChangeText={(v) => {
+              setError('');
+              setPhoneInput(v);
+            }}
             error={error || undefined}
           />
-          <Pressable
-            onPress={() => setConsent((c) => !c)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: consent }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}
-          >
-            <View
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: 6,
-                borderWidth: 2,
-                borderColor: consent ? colors.primary : colors.outline,
-                backgroundColor: consent ? colors.primary : colors.surface,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {consent && <AppIcon name="check" size={16} color={colors.onPrimary} />}
-            </View>
-            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1 }]}>
-              {t('auth.consent')}
-            </Text>
-          </Pressable>
-          <Button label={t('auth.sendCode')} loading={loading} onPress={sendOtp} />
-          <Button
-            label={t('specialist.entryShort')}
-            variant="ghost"
-            icon="medical_services"
-            onPress={() => {
-              resetAndClose();
-              router.push('/specialist/register');
-            }}
-          />
+          <Button label={t('auth.sendCode')} loading={loading} onPress={() => void sendOtp()} />
         </View>
       ) : (
         <View style={{ gap: 14 }}>
@@ -167,10 +136,13 @@ export function SignInSheet({
             keyboardType="number-pad"
             maxLength={6}
             value={code}
-            onChangeText={setCode}
+            onChangeText={(v) => {
+              setError('');
+              setCode(v);
+            }}
             error={error || undefined}
           />
-          <Button label={t('auth.verify')} loading={loading} onPress={verify} />
+          <Button label={t('auth.verify')} loading={loading} onPress={() => void verify()} />
           <Button
             label={t('auth.changeNumber')}
             variant="ghost"
@@ -182,5 +154,25 @@ export function SignInSheet({
         </View>
       )}
     </BottomSheet>
+  );
+}
+
+/** Backwards-compatible alias for existing callers */
+export function SignInSheet({
+  visible,
+  onClose,
+  onSignedIn,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSignedIn: () => void;
+}) {
+  return (
+    <PhoneVerifySheet
+      visible={visible}
+      onClose={onClose}
+      onVerified={onSignedIn}
+      reason="booking"
+    />
   );
 }

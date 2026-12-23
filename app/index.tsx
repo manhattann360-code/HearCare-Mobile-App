@@ -19,23 +19,29 @@ export default function SplashScreen() {
   const { colors, cardShadow } = useTheme();
   const styles = useThemedStyles(createStyles);
   const hydrated = useAuthStore((s) => s.hydrated);
-  const onboarded = useAuthStore((s) => s.onboarded);
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const user = useAuthStore((s) => s.user);
+  const needsRoleSelection = useAuthStore((s) => s.needsRoleSelection);
 
   useEffect(() => {
-    const fallbackTimer = setTimeout(() => {
-      router.replace(onboarded ? '/(tabs)' : '/(auth)/language');
-    }, 1500);
+    if (!hydrated) return;
 
-    if (hydrated) {
-      clearTimeout(fallbackTimer);
-      const t = setTimeout(() => {
-        router.replace(onboarded ? '/(tabs)' : '/(auth)/language');
-      }, 500);
-      return () => clearTimeout(t);
-    }
+    const timer = setTimeout(() => {
+      if (!accessToken || !user) {
+        router.replace('/(auth)/login');
+      } else if (needsRoleSelection) {
+        router.replace('/(auth)/role-select');
+      } else if (user.role === 'specialist' && !user.phoneVerified) {
+        router.replace({ pathname: '/(auth)/verify-phone', params: { mode: 'specialist' } });
+      } else if (user.role === 'specialist') {
+        router.replace('/(tabs)/specialist');
+      } else {
+        router.replace('/(tabs)');
+      }
+    }, 400);
 
-    return () => clearTimeout(fallbackTimer);
-  }, [hydrated, onboarded, router]);
+    return () => clearTimeout(timer);
+  }, [hydrated, accessToken, user, needsRoleSelection, router]);
 
   return (
     <SafeAreaView style={styles.container}>

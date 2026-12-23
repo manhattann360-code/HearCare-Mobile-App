@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
 import { AudiogramChart } from '@/components/AudiogramChart';
+import { AiExplanationCard } from '@/components/AiExplanationCard';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useBookingStore } from '@/store/useBookingStore';
 import {
@@ -353,6 +354,15 @@ export default function ScreeningResultsScreen() {
               </View>
             ))}
           </Card>
+        )}
+
+        {/* On-demand Gemini AI Plain-Language Summary */}
+        {typeof resultData.id === 'string' && /^[a-f0-9]{24}$/i.test(resultData.id) && (
+          <AiExplanationCard
+            endpoint={`/screening/${resultData.id}/explain`}
+            initialSummary={resultData.aiSummary ?? null}
+            variant="screening"
+          />
         )}
 
         {/* Actions */}

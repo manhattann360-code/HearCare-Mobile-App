@@ -42,7 +42,7 @@ export default function BookReviewConfirmScreen() {
   const styles = useThemedStyles(createStyles);
 
   const lang = useAuthStore((s) => s.language);
-  const accessToken = useAuthStore((s) => s.accessToken);
+  const user = useAuthStore((s) => s.user);
   const draft = useBookingStore((s) => s.draft);
   const updateDraft = useBookingStore((s) => s.updateDraft);
   const setLastConfirmed = useBookingStore((s) => s.setLastConfirmed);
@@ -103,7 +103,7 @@ export default function BookReviewConfirmScreen() {
   };
 
   const onConfirmPress = () => {
-    if (!accessToken) {
+    if (!user?.phoneVerified) {
       setSignInOpen(true);
       return;
     }

@@ -8,6 +8,7 @@ import { api, ApiError } from '@/api/client';
 import type { Appointment, AudiologistDetail } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useBookingStore } from '@/store/useBookingStore';
+import { usePhoneGate } from '@/hooks/usePhoneGate';
 import { formatEatTime, formatLongDate, openDirections, openPhone } from '@/utils/time';
 import { cancelAppointmentReminders } from '@/utils/reminders';
 import { TopBar } from '@/components/TopBar';
@@ -48,6 +49,7 @@ export default function AppointmentDetailsScreen() {
 
   const a = detail.data;
   const reasons = t('bookings.cancelReasons', { returnObjects: true }) as string[];
+  const { navigateWithPhoneGate } = usePhoneGate();
 
   const onReschedule = async () => {
     if (!a) return;
@@ -58,7 +60,7 @@ export default function AppointmentDetailsScreen() {
         serviceName: a.service.name,
         rescheduleAppointmentId: a.id,
       });
-      router.push(`/book/${a.audiologist.id}/datetime`);
+      navigateWithPhoneGate(`/book/${a.audiologist.id}/datetime`, 'booking');
     } catch {
       router.push(`/audiologist/${a.audiologist.id}`);
     }
@@ -84,9 +86,8 @@ export default function AppointmentDetailsScreen() {
   const whoLabel =
     !a || a.bookedFor.type === 'self'
       ? t('booking.me')
-      : `${a.bookedFor.type === 'child' ? t('booking.myChild') : t('booking.someoneElse')}${
-          a.bookedFor.name ? ` (${a.bookedFor.name})` : ''
-        }`;
+      : `${a.bookedFor.type === 'child' ? t('booking.myChild') : t('booking.someoneElse')}${a.bookedFor.name ? ` (${a.bookedFor.name})` : ''
+      }`;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
@@ -123,12 +124,14 @@ export default function AppointmentDetailsScreen() {
                 ]}
               >
                 {a.status === 'confirmed'
-                  ? t('bookings.statusConfirmed')
+                  ? t('followUp.statusUpcoming')
                   : a.status === 'completed'
-                    ? t('bookings.statusCompleted')
+                    ? t('followUp.statusCompleted')
                     : a.status === 'no_show'
-                      ? t('bookings.statusNoShow')
-                      : t('bookings.statusCancelled')}
+                      ? t('followUp.statusMissed')
+                      : a.status === 'rescheduled'
+                        ? t('followUp.statusRescheduled')
+                        : t('bookings.statusCancelled')}
               </Text>
             </View>
             <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
@@ -186,6 +189,14 @@ export default function AppointmentDetailsScreen() {
                 {[a.clinic.addressLine, a.clinic.district, a.clinic.region].filter(Boolean).join(', ') || a.clinic.name}
               </Text>
             </View>
+            {!!a.followUpReason && (
+              <View style={[styles.row, styles.divTop]}>
+                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
+                  {t('followUp.reasonLabel')}
+                </Text>
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>{a.followUpReason}</Text>
+              </View>
+            )}
             {!!a.note && (
               <View style={[styles.row, styles.divTop]}>
                 <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
@@ -195,6 +206,101 @@ export default function AppointmentDetailsScreen() {
               </View>
             )}
           </Card>
+
+          {a.status === 'no_show' && (
+            <Card style={{ backgroundColor: colors.warningContainer, gap: 10 }}>
+              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onWarningContainer }]}>
+                {t('followUp.missedPromptTitle')}
+              </Text>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onWarningContainer }]}>
+                {t('followUp.missedPromptBody')}
+              </Text>
+              <Button label={t('followUp.rescheduleNow')} icon="event_repeat" onPress={onReschedule} />
+            </Card>
+          )}
+
+          {a.status === 'confirmed' && (
+            <Card soft style={{ gap: 10 }}>
+              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                {t('followUp.checkInTitle')}
+              </Text>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+                {t('followUp.checkInSubtitle')}
+              </Text>
+              <Button
+                label={t('followUp.checkInBtn')}
+                variant="secondary"
+                icon="favorite"
+                onPress={() =>
+                  router.push({
+                    pathname: '/followup/check-in',
+                    params: { appointmentId: a.id },
+                  })
+                }
+              />
+            </Card>
+          )}
+
+          {a.followUpOutcome && (
+            <Card style={{ gap: 10, borderLeftWidth: 4, borderLeftColor: colors.primary }}>
+              <View style={{ gap: 2 }}>
+                <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                  {t('followUp.outcomeTitle')}
+                </Text>
+                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
+                  {t('followUp.outcomeSubtitle')}
+                </Text>
+              </View>
+
+              {a.followUpOutcome.interventions.length > 0 && (
+                <View style={{ gap: 6 }}>
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                    {t('followUp.todaysFollowUp')}
+                  </Text>
+                  {a.followUpOutcome.interventions.map((key) => {
+                    const labelMap: Record<string, string> = {
+                      assessment_performed: t('followUp.intAssessment'),
+                      hearing_aid_checked: t('followUp.intHearingAid'),
+                      fine_tuning_performed: t('followUp.intFineTuning'),
+                      problem_addressed: t('followUp.intProblemAddressed'),
+                      counseling_provided: t('followUp.intCounseling'),
+                      other_intervention:
+                        a.followUpOutcome?.otherInterventionNote || t('followUp.intOther'),
+                    };
+                    return (
+                      <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <AppIcon name="check_circle" size={18} color={colors.success} />
+                        <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>
+                          {labelMap[key] ?? key}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {!!a.followUpOutcome.recommendations && (
+                <View style={{ gap: 4 }}>
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                    {t('followUp.clinicalRecommendations')}
+                  </Text>
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>
+                    {a.followUpOutcome.recommendations}
+                  </Text>
+                </View>
+              )}
+
+              {!!a.followUpOutcome.nextAppointmentDate && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <AppIcon name="event_available" size={18} color={colors.primary} />
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
+                    {t('followUp.nextAppointment')}:{' '}
+                    {formatLongDate(a.followUpOutcome.nextAppointmentDate, lang)}
+                  </Text>
+                </View>
+              )}
+            </Card>
+          )}
 
           {a.remindersEnabled && a.status === 'confirmed' && (
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

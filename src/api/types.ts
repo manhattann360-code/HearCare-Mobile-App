@@ -7,15 +7,23 @@ export interface AppConfig {
   supportWhatsapp: string;
 }
 
+export type UserRole = 'client' | 'specialist';
+
 export interface User {
   id: string;
-  phone: string;
+  email: string | null;
+  photoUrl: string | null;
+  role: UserRole;
+  phone: string | null;
+  phoneVerified: boolean;
+  phoneVerifiedAt: string | null;
   name: string;
   initials: string;
   regionId: string | null;
   regionName: string | null;
   language: Lang;
   remindersEnabled: boolean;
+  usesHearingAid?: boolean;
   savedArticleIds: string[];
 }
 
@@ -92,7 +100,25 @@ export interface AudiologistDetail extends Omit<AudiologistSummary, 'nextSlot'> 
   nextSlots: SlotOption[];
 }
 
-export type AppointmentStatus = 'confirmed' | 'cancelled' | 'completed' | 'no_show';
+export type AppointmentStatus = 'confirmed' | 'cancelled' | 'completed' | 'no_show' | 'rescheduled';
+
+export type FollowUpIntervention =
+  | 'assessment_performed'
+  | 'hearing_aid_checked'
+  | 'fine_tuning_performed'
+  | 'problem_addressed'
+  | 'counseling_provided'
+  | 'other_intervention';
+
+export interface FollowUpOutcome {
+  completedAt: string | null;
+  interventions: FollowUpIntervention[];
+  otherInterventionNote: string;
+  recommendations: string;
+  nextAppointmentDate: string | null;
+  nextAppointmentId: string | null;
+  nextCareReason: string;
+}
 
 export interface Appointment {
   id: string;
@@ -120,6 +146,9 @@ export interface Appointment {
   service: { id: string; name: string };
   bookedFor: { type: 'self' | 'child' | 'other'; name: string; ageYears: number | null };
   note: string;
+  followUpReason?: string;
+  rescheduledTo?: string | null;
+  followUpOutcome?: FollowUpOutcome | null;
   remindersEnabled: boolean;
   canCancel: boolean;
   cancelDeadline: string;
@@ -175,7 +204,17 @@ export interface ArticleDetail extends ArticleSummary {
 
 export interface AppNotification {
   id: string;
-  type: 'reminder' | 'booking_confirmed' | 'booking_cancelled' | 'article' | 'application';
+  type:
+  | 'reminder'
+  | 'booking_confirmed'
+  | 'booking_cancelled'
+  | 'article'
+  | 'application'
+  | 'missed_appointment'
+  | 'check_in'
+  | 'hearing_aid_alert'
+  | 'help_request'
+  | 'follow_up_outcome';
   title: string;
   body: string;
   data: Record<string, string>;
@@ -202,6 +241,19 @@ export interface ScreeningQuestionsData {
   options: ScreeningOption[];
 }
 
+export interface AiExplanation {
+  language: Lang;
+  headline: string;
+  whatItMeans: string;
+  keyPoints: string[];
+  questionsForDoctor: string[];
+  nextSteps: string;
+  urgentWarning: string | null;
+  disclaimer: string;
+  generatedAt: string;
+  model: string;
+}
+
 export interface ScreeningEvaluationResult {
   id: string;
   testType?: 'questionnaire' | 'audiometry';
@@ -220,6 +272,7 @@ export interface ScreeningEvaluationResult {
     relation: 'self' | 'family' | 'child';
   } | null;
   audiometry?: import('@/screening/types').AudiometryData | null;
+  aiSummary?: { en?: AiExplanation; sw?: AiExplanation } | null;
 }
 
 export interface PassportScreeningItem {
@@ -315,11 +368,166 @@ export interface SpecialistAppointment {
   status: AppointmentStatus;
   startAt: string;
   endAt: string;
-  patient: { name: string; phone: string };
+  patient: { id?: string; name: string; phone: string; usesHearingAid?: boolean };
   serviceId: string;
   serviceName: string;
   bookedFor: { type: 'self' | 'child' | 'other'; name: string; ageYears: number | null };
   note: string;
+  followUpReason?: string;
+  followUpOutcome?: FollowUpOutcome | null;
+  latestCheckIn?: {
+    id: string;
+    hearingStatus: 'better' | 'same' | 'worse';
+    communication: 'easy' | 'some_difficulty' | 'very_difficult';
+    symptoms: string[];
+    note: string;
+    hasRedFlags: boolean;
+    createdAt: string | null;
+  } | null;
   cancelledBy: string | null;
   cancelReason: string | null;
+}
+
+export type HearingStatus = 'better' | 'same' | 'worse';
+export type CommunicationStatus = 'easy' | 'some_difficulty' | 'very_difficult';
+export type CheckInSymptom = 'pain' | 'discharge' | 'dizziness' | 'tinnitus' | 'blocked_ear' | 'none';
+
+export interface PatientCheckIn {
+  id: string;
+  appointmentId: string | null;
+  audiologistId: string | null;
+  hearingStatus: HearingStatus;
+  communication: CommunicationStatus;
+  symptoms: CheckInSymptom[];
+  note: string;
+  hasRedFlags: boolean;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export type HearingAidComfort = 'comfortable' | 'some_discomfort' | 'very_uncomfortable';
+export type HearingAidSound = 'clear' | 'too_loud' | 'too_soft' | 'distorted' | 'uncomfortable';
+export type HearingAidProblem =
+  | 'whistling_feedback'
+  | 'not_working'
+  | 'battery_charging'
+  | 'bluetooth_phone'
+  | 'ear_mould'
+  | 'insertion_removal'
+  | 'other';
+
+export interface HearingAidCheck {
+  id: string;
+  audiologistId: string | null;
+  dailyHours: number;
+  comfort: HearingAidComfort;
+  sound: HearingAidSound;
+  problems: HearingAidProblem[];
+  otherProblemNote: string;
+  status: 'submitted' | 'reviewed' | 'resolved';
+  clinicResponse: string;
+  respondedAt: string | null;
+  createdAt: string;
+}
+
+export type HelpRequestCategory =
+  | 'hearing'
+  | 'hearing_aid'
+  | 'bluetooth_phone'
+  | 'ear_problem'
+  | 'appointment'
+  | 'talk_to_clinic';
+
+export interface HelpRequest {
+  id: string;
+  clinicId: string | null;
+  clinicName: string;
+  audiologistId: string | null;
+  audiologistName: string;
+  category: HelpRequestCategory;
+  message: string;
+  preferredContact: 'call' | 'whatsapp' | 'in_app';
+  status: 'open' | 'in_progress' | 'resolved';
+  clinicResponse: string;
+  respondedAt: string | null;
+  createdAt: string;
+}
+
+export type ClinicalRecordCategory =
+  | 'audiogram'
+  | 'ent_report'
+  | 'hearing_aid'
+  | 'follow_up_plan'
+  | 'other';
+
+export interface ClinicalRecord {
+  id: string;
+  source: 'patient_upload' | 'clinic_outcome';
+  category: ClinicalRecordCategory;
+  title: string;
+  clinicName: string;
+  specialistName: string;
+  visitDate: string | null;
+  nextFollowUpDate: string | null;
+  nextFollowUpReason: string;
+  findingsNotes: string;
+  managementPlan: string;
+  remindersEnabled: boolean;
+  file: {
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    downloadPath: string;
+  } | null;
+  aiSummary?: { en?: AiExplanation; sw?: AiExplanation } | null;
+  createdAt: string;
+}
+
+export interface NextCareSummary {
+  nextAppointment: Appointment | null;
+  missedAppointment: Appointment | null;
+  latestCompletedAppointment: Appointment | null;
+  primaryAppointment: Appointment | null;
+  upcomingRecordFollowUp: ClinicalRecord | null;
+  latestCheckIn: PatientCheckIn | null;
+  openHelpRequestsCount: number;
+}
+
+export interface SpecialistCareInbox {
+  checkIns: Array<{
+    id: string;
+    patientName: string;
+    patientPhone: string;
+    hearingStatus: HearingStatus;
+    communication: CommunicationStatus;
+    symptoms: CheckInSymptom[];
+    note: string;
+    hasRedFlags: boolean;
+    createdAt: string | null;
+  }>;
+  hearingAidChecks: Array<{
+    id: string;
+    patientName: string;
+    patientPhone: string;
+    dailyHours: number;
+    comfort: HearingAidComfort;
+    sound: HearingAidSound;
+    problems: HearingAidProblem[];
+    otherProblemNote: string;
+    status: 'submitted' | 'reviewed' | 'resolved';
+    clinicResponse: string;
+    createdAt: string | null;
+  }>;
+  helpRequests: Array<{
+    id: string;
+    patientName: string;
+    patientPhone: string;
+    category: HelpRequestCategory;
+    message: string;
+    preferredContact: 'call' | 'whatsapp' | 'in_app';
+    status: 'open' | 'in_progress' | 'resolved';
+    clinicResponse: string;
+    respondedAt: string | null;
+    createdAt: string | null;
+  }>;
 }

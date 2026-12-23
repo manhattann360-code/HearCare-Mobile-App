@@ -64,14 +64,15 @@ export default function SpecialistRegisterScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
+  const user = useAuthStore((s) => s.user);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
-  // Step 1 — Personal & Photo
+  // Step 1 — Personal & Photo (pre-filled from Google + verified phone)
   const [photo, setPhoto] = useState<{ uri: string; name: string; type: string } | null>(null);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(user?.name ?? '');
   const [roleKey, setRoleKey] = useState<'audiologist' | 'ent' | 'pediatric'>('audiologist');
-  const [contactPhone, setContactPhone] = useState('');
+  const [contactPhone, setContactPhone] = useState(user?.phone ?? '');
   const [yearsExp, setYearsExp] = useState('');
   const [gender, setGender] = useState<'unspecified' | 'female' | 'male'>('unspecified');
   const [languages, setLanguages] = useState<Lang[]>(['en', 'sw']);
@@ -335,6 +336,28 @@ export default function SpecialistRegisterScreen() {
                 </Text>
               </View>
 
+              {/* Verified Google & Phone summary */}
+              {(user?.email || user?.phone) && (
+                <Card soft style={{ gap: 6 }}>
+                  {!!user?.email && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <AppIcon name="account_circle" size={18} color={colors.primary} />
+                      <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer, flex: 1 }]} numberOfLines={1}>
+                        {user.email}
+                      </Text>
+                    </View>
+                  )}
+                  {!!user?.phone && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <AppIcon name="verified" size={18} color={colors.success} />
+                      <Text style={[TYPOGRAPHY.labelMd, { color: colors.success }]}>
+                        {t('auth.phoneVerifiedBadge')}: {user.phone}
+                      </Text>
+                    </View>
+                  )}
+                </Card>
+              )}
+
               {/* Optional Photo Picker */}
               <View style={styles.photoRow}>
                 <Pressable
@@ -402,18 +425,35 @@ export default function SpecialistRegisterScreen() {
                 </View>
               </View>
 
-              <Input
-                label={t('specialist.contactPhone')}
-                hint={t('specialist.contactPhoneHint')}
-                leftPrefix="TZ +255"
-                placeholder={t('auth.phonePlaceholder')}
-                keyboardType="phone-pad"
-                value={contactPhone}
-                onChangeText={(v) => {
-                  setError('');
-                  setContactPhone(v);
-                }}
-              />
+              {user?.phoneVerified && user.phone ? (
+                <View style={{ gap: 6 }}>
+                  <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
+                    {t('specialist.contactPhone')}
+                  </Text>
+                  <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 }}>
+                    <AppIcon name="verified" size={20} color={colors.success} />
+                    <Text style={[TYPOGRAPHY.bodyLg, { color: colors.onSurface, flex: 1 }]}>
+                      {user.phone}
+                    </Text>
+                    <Text style={[TYPOGRAPHY.labelSm, { color: colors.success }]}>
+                      {t('common.verified')}
+                    </Text>
+                  </Card>
+                </View>
+              ) : (
+                <Input
+                  label={t('specialist.contactPhone')}
+                  hint={t('specialist.contactPhoneHint')}
+                  leftPrefix="TZ +255"
+                  placeholder={t('auth.phonePlaceholder')}
+                  keyboardType="phone-pad"
+                  value={contactPhone}
+                  onChangeText={(v) => {
+                    setError('');
+                    setContactPhone(v);
+                  }}
+                />
+              )}
 
               <View style={styles.twoCol}>
                 <Input

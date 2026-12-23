@@ -69,6 +69,7 @@ export function Button({
 
   return (
     <Pressable
+      android_disableSound
       onPress={handlePress}
       disabled={isDisabled}
       accessibilityRole="button"

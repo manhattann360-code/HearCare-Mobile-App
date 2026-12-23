@@ -373,6 +373,7 @@ export default function HearingTestScreen() {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {isTesting && (
               <Pressable
+                android_disableSound
                 onPress={() => {
                   clearTimers();
                   void stopActiveTone();
@@ -386,6 +387,7 @@ export default function HearingTestScreen() {
               </Pressable>
             )}
             <Pressable
+              android_disableSound
               onPress={() => {
                 clearTimers();
                 void stopActiveTone();
@@ -562,6 +564,7 @@ export default function HearingTestScreen() {
             />
           ) : isTesting ? (
             <Pressable
+              android_disableSound
               onPress={() => void handleHeardPress()}
               disabled={isTransitioningStep}
               accessibilityRole="button"

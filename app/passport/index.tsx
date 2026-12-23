@@ -5,15 +5,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
-import type { Appointment, PassportData } from '@/api/types';
+import type { Appointment, ClinicalRecord, NextCareSummary, PassportData } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
+import { usePhoneGate } from '@/hooks/usePhoneGate';
 import { getLocalScreenings, type StoredScreening } from '@/utils/localScreenings';
 import { formatEatTime, formatLongDate, formatShortChipDate } from '@/utils/time';
 import { TopBar } from '@/components/TopBar';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Card, Pill } from '@/components/Card';
 import { AppIcon } from '@/components/AppIcon';
 import { AudiogramChart } from '@/components/AudiogramChart';
+import { NextCareCard } from '@/components/NextCareCard';
+import { NeedHelpButton } from '@/components/NeedHelpSheet';
 import { getWhoGradeLabel, resolveEarEvaluations } from '@/screening/clinicalGrading';
 import {
   RADIUS,
@@ -30,9 +33,11 @@ export default function HearingPassportScreen() {
   const { colors, cardShadow } = useTheme();
   const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
+  const { navigateWithPhoneGate } = usePhoneGate();
   const user = useAuthStore((s) => s.user);
   const accessToken = useAuthStore((s) => s.accessToken);
   const [localList, setLocalList] = useState<StoredScreening[]>([]);
+  const [filterTab, setFilterTab] = useState<'all' | 'clinic' | 'screenings'>('all');
 
   useEffect(() => {
     void getLocalScreenings().then(setLocalList);
@@ -50,8 +55,21 @@ export default function HearingPassportScreen() {
     enabled: !!accessToken,
   });
 
+  const clinicalRecordsQuery = useQuery({
+    queryKey: ['clinical-records', accessToken],
+    queryFn: () => api.get<ClinicalRecord[]>('/me/clinical-records'),
+    enabled: !!accessToken,
+  });
+
+  const nextCareQuery = useQuery({
+    queryKey: ['next-care', accessToken, lang],
+    queryFn: () => api.get<NextCareSummary>('/me/next-care'),
+    enabled: !!accessToken,
+  });
+
   const passport = passportQuery.data;
   const appointments = appointmentsQuery.data ?? [];
+  const clinicalRecords = clinicalRecordsQuery.data ?? [];
 
   const screenings = useMemo(() => {
     const remote = passport?.screeningHistory ?? [];
@@ -68,8 +86,8 @@ export default function HearingPassportScreen() {
   const latestScreening = passport?.latestScreening ?? screenings[0] ?? null;
   const latestEarEval =
     latestScreening?.testType === 'audiometry' &&
-    latestScreening.audiometry &&
-    !latestScreening.hasRedFlags
+      latestScreening.audiometry &&
+      !latestScreening.hasRedFlags
       ? resolveEarEvaluations(latestScreening.audiometry, Boolean(latestScreening.hasRedFlags))
       : null;
 
@@ -78,7 +96,7 @@ export default function HearingPassportScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <TopBar title={t('passport.title')} />
+      <TopBar title={t('passport.title')} right={<NeedHelpButton compact />} />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Digital Passport Card */}
         <View style={[styles.passportCard, cardShadow]}>
@@ -148,8 +166,8 @@ export default function HearingPassportScreen() {
                         latestScreening?.result === 'pass'
                           ? colors.passportPass
                           : latestScreening?.result === 'refer'
-                          ? colors.passportRefer
-                          : colors.passportSubtext,
+                            ? colors.passportRefer
+                            : colors.passportSubtext,
                     },
                   ]}
                 >
@@ -164,6 +182,116 @@ export default function HearingPassportScreen() {
             </View>
           </View>
         </View>
+
+        {/* Next Care Follow-up Banner */}
+        {nextCareQuery.data && <NextCareCard data={nextCareQuery.data} compact />}
+
+        {/* Filter Segmented Control + Upload CTA */}
+        <View style={{ gap: SPACING.sm }}>
+          <View style={styles.filterRow}>
+            {(
+              [
+                { key: 'all', label: t('followUp.passportTabAll') },
+                { key: 'clinic', label: t('followUp.passportTabClinic') },
+                { key: 'screenings', label: t('followUp.passportTabScreenings') },
+              ] as const
+            ).map((tab) => {
+              const active = filterTab === tab.key;
+              return (
+                <Pressable
+                  key={tab.key}
+                  onPress={() => setFilterTab(tab.key)}
+                  style={[styles.filterTab, active && styles.filterTabActive]}
+                >
+                  <Text
+                    style={[
+                      TYPOGRAPHY.labelSm,
+                      { color: active ? colors.onPrimary : colors.onSurfaceVariant },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Button
+            label={t('followUp.uploadReportBtn')}
+            variant="secondary"
+            icon="upload_file"
+            onPress={() => router.push('/passport/upload')}
+            style={{ minHeight: 48 }}
+          />
+        </View>
+
+        {/* Uploaded Clinical Reports & Outcomes Section */}
+        {filterTab !== 'screenings' && (
+          <View style={{ gap: 12 }}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
+                {t('followUp.passportTabClinic')}
+              </Text>
+              <Pressable onPress={() => router.push('/passport/upload')}>
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                  + {t('followUp.uploadReportBtn')}
+                </Text>
+              </Pressable>
+            </View>
+
+            {clinicalRecords.length > 0 ? (
+              clinicalRecords.map((rec) => (
+                <Pressable
+                  key={rec.id}
+                  onPress={() => router.push(`/passport/record/${rec.id}`)}
+                >
+                  <Card style={[styles.historyCard, { gap: 8, borderLeftWidth: 3, borderLeftColor: colors.primary }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <Pill
+                        label={
+                          rec.source === 'clinic_outcome'
+                            ? t('followUp.badgeClinicOutcome')
+                            : t('followUp.badgeClinicReport')
+                        }
+                        tone="blue"
+                        icon="verified"
+                      />
+                      {rec.visitDate && (
+                        <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
+                          {formatLongDate(rec.visitDate, lang)}
+                        </Text>
+                      )}
+                    </View>
+                    <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                      {rec.title}
+                    </Text>
+                    {!!(rec.specialistName || rec.clinicName) && (
+                      <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
+                        {[rec.specialistName, rec.clinicName].filter(Boolean).join(' · ')}
+                      </Text>
+                    )}
+                    {rec.nextFollowUpDate && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <AppIcon name="event_available" size={16} color={colors.primary} />
+                        <Text style={[TYPOGRAPHY.labelSm, styles.tabularNums, { color: colors.primary }]}>
+                          {t('followUp.nextAppointment')}: {formatShortChipDate(rec.nextFollowUpDate.slice(0, 10), lang)}
+                        </Text>
+                      </View>
+                    )}
+                  </Card>
+                </Pressable>
+              ))
+            ) : (
+              <Card soft style={{ alignItems: 'center', padding: SPACING.lg, gap: 10 }}>
+                <AppIcon name="description" size={28} color={colors.onSurfaceVariant} />
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
+                  {t('followUp.emptyClinicRecords')}
+                </Text>
+              </Card>
+            )}
+          </View>
+        )}
 
         {/* Doctor Visit Notice */}
         <Card soft style={styles.noticeCard}>
@@ -220,145 +348,150 @@ export default function HearingPassportScreen() {
           )}
 
         {/* Screening History Section */}
-        <View style={{ gap: 12 }}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
-              {t('passport.screeningHistory')}
-            </Text>
-            <Pressable onPress={() => router.push('/screening')}>
-              <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
-                + {t('passport.screenNow')}
+        {filterTab !== 'clinic' && (
+          <View style={{ gap: 12 }}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={[TYPOGRAPHY.headlineSm, { color: colors.onBackground }]}>
+                {t('passport.screeningHistory')}
               </Text>
-            </Pressable>
-          </View>
+              <Pressable onPress={() => navigateWithPhoneGate('/screening', 'screening')}>
+                <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+                  + {t('passport.screenNow')}
+                </Text>
+              </Pressable>
+            </View>
 
-          {screenings.length > 0 ? (
-            screenings.map((s) => {
-              const isPass = s.result === 'pass';
-              const isAudiometry = s.testType === 'audiometry' && Boolean(s.audiometry);
-              const earEval =
-                isAudiometry && s.audiometry && !s.hasRedFlags
-                  ? resolveEarEvaluations(s.audiometry, Boolean(s.hasRedFlags))
-                  : null;
-              return (
-                <Pressable
-                  key={s.id}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/screening/results',
-                      params: { resultData: JSON.stringify(s) },
-                    })
-                  }
-                >
-                  <Card style={styles.historyCard}>
-                    {earEval ? (
-                      <View style={{ gap: 10 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>
-                            {s.profile?.name || holderName}
-                          </Text>
-                          <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
-                            {s.completedAt ? formatLongDate(s.completedAt, lang) : t('passport.recent')}
-                          </Text>
-                        </View>
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                          <View
-                            style={[
-                              styles.resultPill,
-                              {
-                                backgroundColor:
-                                  earEval.rightResult === 'pass'
-                                    ? colors.successContainer
-                                    : colors.warningContainer,
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                TYPOGRAPHY.labelSm,
-                                styles.tabularNums,
-                                {
-                                  color:
-                                    earEval.rightResult === 'pass'
-                                      ? colors.onSuccessContainer
-                                      : colors.onWarningContainer,
-                                },
-                              ]}
-                            >
-                              {`${t('screening.rightEarShort')}: ${earEval.rightResult === 'pass' ? t('screening.earPassBadge') : t('screening.earReferBadge')} · ${earEval.rightPta4} dB`}
-                            </Text>
-                          </View>
-                          <View
-                            style={[
-                              styles.resultPill,
-                              {
-                                backgroundColor:
-                                  earEval.leftResult === 'pass'
-                                    ? colors.successContainer
-                                    : colors.warningContainer,
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                TYPOGRAPHY.labelSm,
-                                styles.tabularNums,
-                                {
-                                  color:
-                                    earEval.leftResult === 'pass'
-                                      ? colors.onSuccessContainer
-                                      : colors.onWarningContainer,
-                                },
-                              ]}
-                            >
-                              {`${t('screening.leftEarShort')}: ${earEval.leftResult === 'pass' ? t('screening.earPassBadge') : t('screening.earReferBadge')} · ${earEval.leftPta4} dB`}
-                            </Text>
-                          </View>
-                        </View>
+            {screenings.length > 0 ? (
+              screenings.map((s) => {
+                const isPass = s.result === 'pass';
+                const isAudiometry = s.testType === 'audiometry' && Boolean(s.audiometry);
+                const earEval =
+                  isAudiometry && s.audiometry && !s.hasRedFlags
+                    ? resolveEarEvaluations(s.audiometry, Boolean(s.hasRedFlags))
+                    : null;
+                return (
+                  <Pressable
+                    key={s.id}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/screening/results',
+                        params: { resultData: JSON.stringify(s) },
+                      })
+                    }
+                  >
+                    <Card style={[styles.historyCard, { gap: 8 }]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Pill label={t('followUp.badgeAppScreening')} tone="neutral" icon="hearing" />
                       </View>
-                    ) : (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                          <AppIcon
-                            name={isPass ? 'check_circle' : 'warning'}
-                            size={22}
-                            color={isPass ? colors.onSuccessContainer : colors.onWarningContainer}
-                          />
-                          <View style={{ flex: 1 }}>
-                            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                              {isPass ? t('screening.passTitle') : t('screening.referTitle')}
+                      {earEval ? (
+                        <View style={{ gap: 10 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>
+                              {s.profile?.name || holderName}
                             </Text>
-                            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
-                              {s.profile?.name ? `${s.profile.name} · ` : ''}
+                            <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
                               {s.completedAt ? formatLongDate(s.completedAt, lang) : t('passport.recent')}
                             </Text>
                           </View>
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                            <View
+                              style={[
+                                styles.resultPill,
+                                {
+                                  backgroundColor:
+                                    earEval.rightResult === 'pass'
+                                      ? colors.successContainer
+                                      : colors.warningContainer,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  TYPOGRAPHY.labelSm,
+                                  styles.tabularNums,
+                                  {
+                                    color:
+                                      earEval.rightResult === 'pass'
+                                        ? colors.onSuccessContainer
+                                        : colors.onWarningContainer,
+                                  },
+                                ]}
+                              >
+                                {`${t('screening.rightEarShort')}: ${earEval.rightResult === 'pass' ? t('screening.earPassBadge') : t('screening.earReferBadge')} · ${earEval.rightPta4} dB`}
+                              </Text>
+                            </View>
+                            <View
+                              style={[
+                                styles.resultPill,
+                                {
+                                  backgroundColor:
+                                    earEval.leftResult === 'pass'
+                                      ? colors.successContainer
+                                      : colors.warningContainer,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  TYPOGRAPHY.labelSm,
+                                  styles.tabularNums,
+                                  {
+                                    color:
+                                      earEval.leftResult === 'pass'
+                                        ? colors.onSuccessContainer
+                                        : colors.onWarningContainer,
+                                  },
+                                ]}
+                              >
+                                {`${t('screening.leftEarShort')}: ${earEval.leftResult === 'pass' ? t('screening.earPassBadge') : t('screening.earReferBadge')} · ${earEval.leftPta4} dB`}
+                              </Text>
+                            </View>
+                          </View>
                         </View>
-                        <View style={[styles.resultPill, { backgroundColor: isPass ? colors.successContainer : colors.warningContainer }]}>
-                          <Text style={[TYPOGRAPHY.labelSm, { color: isPass ? colors.onSuccessContainer : colors.onWarningContainer }]}>
-                            {`${s.totalScore} / 40`}
-                          </Text>
+                      ) : (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                            <AppIcon
+                              name={isPass ? 'check_circle' : 'warning'}
+                              size={22}
+                              color={isPass ? colors.onSuccessContainer : colors.onWarningContainer}
+                            />
+                            <View style={{ flex: 1 }}>
+                              <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                                {isPass ? t('screening.passTitle') : t('screening.referTitle')}
+                              </Text>
+                              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
+                                {s.profile?.name ? `${s.profile.name} · ` : ''}
+                                {s.completedAt ? formatLongDate(s.completedAt, lang) : t('passport.recent')}
+                              </Text>
+                            </View>
+                          </View>
+                          <View style={[styles.resultPill, { backgroundColor: isPass ? colors.successContainer : colors.warningContainer }]}>
+                            <Text style={[TYPOGRAPHY.labelSm, { color: isPass ? colors.onSuccessContainer : colors.onWarningContainer }]}>
+                              {`${s.totalScore} / 40`}
+                            </Text>
+                          </View>
                         </View>
-                      </View>
-                    )}
-                  </Card>
-                </Pressable>
-              );
-            })
-          ) : (
-            <Card style={{ alignItems: 'center', padding: SPACING.xl, gap: 12 }}>
-              <AppIcon name="hearing" size={32} color={colors.onSurfaceVariant} />
-              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
-                {t('passport.emptyScreenings')}
-              </Text>
-              <Button
-                label={t('passport.screenNow')}
-                onPress={() => router.push('/screening')}
-                style={{ paddingHorizontal: 24 }}
-              />
-            </Card>
-          )}
-        </View>
+                      )}
+                    </Card>
+                  </Pressable>
+                );
+              })
+            ) : (
+              <Card style={{ alignItems: 'center', padding: SPACING.xl, gap: 12 }}>
+                <AppIcon name="hearing" size={32} color={colors.onSurfaceVariant} />
+                <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, textAlign: 'center' }]}>
+                  {t('passport.emptyScreenings')}
+                </Text>
+                <Button
+                  label={t('passport.screenNow')}
+                  onPress={() => navigateWithPhoneGate('/screening', 'screening')}
+                  style={{ paddingHorizontal: 24 }}
+                />
+              </Card>
+            )}
+          </View>
+        )}
 
         {/* Clinical Consultations Section */}
         <View style={{ gap: 12, marginTop: SPACING.sm }}>
@@ -516,5 +649,23 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: 8,
       paddingVertical: 3,
       borderRadius: RADIUS.sm,
+    },
+    filterRow: {
+      flexDirection: 'row',
+      backgroundColor: colors.surfaceVariant,
+      borderRadius: RADIUS.md,
+      padding: 4,
+      gap: 4,
+    },
+    filterTab: {
+      flex: 1,
+      minHeight: 40,
+      borderRadius: RADIUS.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 6,
+    },
+    filterTabActive: {
+      backgroundColor: colors.primary,
     },
   });

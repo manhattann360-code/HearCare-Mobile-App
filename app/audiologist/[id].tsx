@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { AudiologistDetail } from '@/api/types';
 import { useAuthStore } from '@/store/useAuthStore';
+import { usePhoneGate } from '@/hooks/usePhoneGate';
 import { useBookingStore } from '@/store/useBookingStore';
 import { eatDateStr, openDirections, openPhone, openWhatsApp } from '@/utils/time';
 import { TopBar } from '@/components/TopBar';
@@ -31,6 +32,7 @@ export default function AudiologistProfileScreen() {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const lang = useAuthStore((s) => s.language);
+  const { navigateWithPhoneGate } = usePhoneGate();
   const startBooking = useBookingStore((s) => s.startBooking);
   const [contactOpen, setContactOpen] = useState(false);
 
@@ -204,7 +206,7 @@ export default function AudiologistProfileScreen() {
                           startAt: slot.startAt,
                           date: eatDateStr(slot.startAt),
                         });
-                        router.push(`/book/${a.id}/datetime`);
+                        navigateWithPhoneGate(`/book/${a.id}/datetime`, 'booking');
                       }}
                       style={styles.slotChip}
                     >
@@ -223,7 +225,7 @@ export default function AudiologistProfileScreen() {
               label={t('find.bookAppointment')}
               onPress={() => {
                 startBooking(a);
-                router.push(`/book/${a.id}/datetime`);
+                navigateWithPhoneGate(`/book/${a.id}/datetime`, 'booking');
               }}
               style={{ flex: 1 }}
             />

@@ -37,6 +37,7 @@ export function SpecialistStatusView({
   const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const lang = useAuthStore((s) => s.language);
+  const logout = useAuthStore((s) => s.logout);
 
   const meQuery = useQuery({
     queryKey: ['specialist-me', accessToken],
@@ -60,10 +61,8 @@ export function SpecialistStatusView({
               {t('specialistPortal.signInPromptBody')}
             </Text>
             <Button
-              label={t('auth.signInPhone')}
-              onPress={() =>
-                router.push({ pathname: '/(auth)/phone', params: { redirectTo: '/specialist/status' } })
-              }
+              label={t('auth.continueWithGoogle')}
+              onPress={() => router.replace('/(auth)/login')}
               style={{ width: '100%' }}
             />
           </Card>
@@ -233,6 +232,15 @@ export function SpecialistStatusView({
                 variant="outline"
                 label={t('specialistPortal.refreshStatus')}
                 onPress={() => void meQuery.refetch()}
+              />
+              <Button
+                variant="ghost"
+                icon="logout"
+                label={t('profile.logout')}
+                onPress={async () => {
+                  await logout();
+                  router.replace('/(auth)/login');
+                }}
               />
             </View>
           </>

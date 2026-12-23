@@ -11,6 +11,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { formatCardDateParts, isTomorrowEat } from '@/utils/time';
 import { Button } from '@/components/Button';
 import { Card, Pill } from '@/components/Card';
+import { NeedHelpButton } from '@/components/NeedHelpSheet';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
 import {
   RADIUS,
@@ -50,11 +51,13 @@ export default function MyBookingsScreen() {
   const statusMeta = (status: Appointment['status']) => {
     switch (status) {
       case 'confirmed':
-        return { label: t('bookings.statusConfirmed'), tone: 'green' as const, icon: 'check_circle' };
+        return { label: t('followUp.statusUpcoming'), tone: 'green' as const, icon: 'event_available' };
       case 'completed':
-        return { label: t('bookings.statusCompleted'), tone: 'blue' as const, icon: 'check_circle' };
+        return { label: t('followUp.statusCompleted'), tone: 'blue' as const, icon: 'check_circle' };
       case 'no_show':
-        return { label: t('bookings.statusNoShow'), tone: 'amber' as const, icon: 'schedule' };
+        return { label: t('followUp.statusMissed'), tone: 'amber' as const, icon: 'warning' };
+      case 'rescheduled':
+        return { label: t('followUp.statusRescheduled'), tone: 'blue' as const, icon: 'update' };
       default:
         return { label: t('bookings.statusCancelled'), tone: 'neutral' as const, icon: 'close' };
     }
@@ -62,10 +65,11 @@ export default function MyBookingsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={styles.header}>
+      <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
         <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground }]}>
           {t('bookings.title')}
         </Text>
+        <NeedHelpButton compact />
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -166,11 +170,22 @@ export default function MyBookingsScreen() {
                             onPress={() => router.push(`/appointment/${a.id}`)}
                             style={{ minHeight: 46, paddingHorizontal: 16 }}
                           />
+                        ) : a.status === 'no_show' ? (
+                          <Button
+                            label={t('followUp.rescheduleNow')}
+                            variant="primary"
+                            onPress={() => router.push(`/appointment/${a.id}`)}
+                            style={{ minHeight: 46, paddingHorizontal: 16 }}
+                          />
                         ) : (
                           <Button
-                            label={t('bookings.bookAgain')}
+                            label={a.followUpOutcome ? t('followUp.outcomeTitle') : t('bookings.bookAgain')}
                             variant="secondary"
-                            onPress={() => router.push(`/audiologist/${a.audiologist.id}`)}
+                            onPress={() =>
+                              a.followUpOutcome
+                                ? router.push(`/appointment/${a.id}`)
+                                : router.push(`/audiologist/${a.audiologist.id}`)
+                            }
                             style={{ minHeight: 46, paddingHorizontal: 16 }}
                           />
                         )}
