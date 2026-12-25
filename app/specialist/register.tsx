@@ -900,7 +900,7 @@ const createStyles = (colors: ThemeColors) =>
       height: 68,
     },
     smallActionBtn: {
-      minHeight: 36,
+      minHeight: 48,
       justifyContent: 'center',
       paddingRight: 8,
     },
@@ -960,7 +960,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 40,
+      minHeight: 48,
     },
     timeRangeRow: {
       flexDirection: 'row',
@@ -1018,7 +1018,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     timeCell: {
       width: '23%',
-      minHeight: 46,
+      minHeight: 48,
       borderRadius: RADIUS.md,
       borderWidth: 1,
       borderColor: colors.outline,

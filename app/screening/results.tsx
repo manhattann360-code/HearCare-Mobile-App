@@ -333,7 +333,7 @@ export default function ScreeningResultsScreen() {
         <Card soft style={styles.disclaimerBox}>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
             <AppIcon name="info" size={20} color={colors.primary} />
-            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1, lineHeight: 19, fontSize: 13 }]}>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1, lineHeight: 20, fontSize: 14 }]}>
               {resultData.disclaimer || t('screening.disclaimerNotice')}
             </Text>
           </View>

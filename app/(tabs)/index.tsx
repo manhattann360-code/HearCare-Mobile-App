@@ -64,6 +64,7 @@ export default function HomeDashboardScreen() {
   const tipDismissedDay = useAuthStore((s) => s.tipDismissedDay);
   const dismissTipToday = useAuthStore((s) => s.dismissTipToday);
   const setFilters = useBookingStore((s) => s.setFilters);
+  const activeRegionId = useBookingStore((s) => s.filters.regionId);
   const todayKey = eatDateStr(new Date());
 
   const {
@@ -234,17 +235,21 @@ export default function HomeDashboardScreen() {
       desc: t('home.passportDesc'),
       onPress: () => router.push('/passport'),
     },
-    ...(user?.usesHearingAid
-      ? [
-          {
-            id: 'aid',
-            icon: 'hearing_aid',
-            title: t('followUp.hearingAidCheckTitle'),
-            desc: t('followUp.hearingAidCheckSub'),
-            onPress: () => router.push('/hearing-aid'),
-          },
-        ]
-      : []),
+    {
+      id: 'followup',
+      icon: 'assignment',
+      title: t('home.followUpTitle'),
+      desc: t('home.followUpDesc'),
+      onPress: () => router.push('/followup'),
+    },
+    {
+      id: 'aid',
+      icon: 'hearing_aid',
+      title: t('followUp.hearingAidCheckTitle'),
+      desc: t('hearingAid.heroTitle'),
+      badge: t('home.comingSoon'),
+      onPress: () => router.push('/hearing-aid'),
+    },
     {
       id: 'talk',
       icon: 'support_agent',
@@ -766,10 +771,7 @@ export default function HomeDashboardScreen() {
             </Pressable>
           </View>
 
-          {/* Permanent Need Help quick bar */}
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-            <NeedHelpButton />
-          </View>
+          {/* Floating help button lives outside the scroll content */}
 
           {/* 2. Next Care (Upcoming / Missed / Follow-Up Report) */}
           {nextCareQuery.data ? (
@@ -862,27 +864,44 @@ export default function HomeDashboardScreen() {
               <AppIcon name="chevron_right" size={22} color={colors.onSurfaceVariant} />
             </Pressable>
 
-            <View style={styles.regionGrid}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.regionGrid}
+              style={styles.regionScroll}
+            >
               {regionPills.map((r, index) => {
                 const label = r.slug === 'kilimanjaro-moshi' ? 'Moshi' : r.name;
+                const selected = !!r.id && r.id === activeRegionId;
                 return (
                   <Pressable
                     key={r.slug || r.name}
                     onPress={() => handleRegionPress(r)}
                     accessibilityRole="button"
+                    accessibilityState={{ selected }}
                     style={({ pressed }) => [
                       styles.regionPill,
+                      selected && styles.regionPillSelected,
                       pressed && { borderColor: colors.primary, backgroundColor: colors.primaryContainer },
                     ]}
                   >
-                    {index === 0 && (
-                      <AppIcon name="local_hospital" size={18} color={colors.primary} />
+                    {selected ? (
+                      <AppIcon name="check" size={18} color={colors.onPrimary} />
+                    ) : (
+                      index === 0 && <AppIcon name="local_hospital" size={18} color={colors.primary} />
                     )}
-                    <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>{label}</Text>
+                    <Text
+                      style={[
+                        TYPOGRAPHY.labelMd,
+                        { color: selected ? colors.onPrimary : colors.onSurface },
+                      ]}
+                    >
+                      {label}
+                    </Text>
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
           </View>
 
           {/* 4. Quick Access */}
@@ -891,23 +910,28 @@ export default function HomeDashboardScreen() {
               {t('home.quickAccess')}
             </Text>
 
-            <View style={{ gap: SPACING.md }}>
-              {quickAccessItems.map((item) => (
-                <Pressable
-                  key={item.id}
-                  onPress={item.onPress}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.interactiveCard,
-                    cardShadow,
-                    pressed && { borderColor: colors.primary },
-                  ]}
-                >
-                  <View style={styles.interactiveLeft}>
-                    <View style={styles.cardIconBox}>
-                      <AppIcon name={item.icon} size={24} color={colors.onPrimaryContainer} />
+            <View style={styles.groupCard}>
+              {quickAccessItems.map((item, idx) => {
+                const primary = item.id === 'book';
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={item.onPress}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.groupRow,
+                      idx > 0 && styles.groupRowDivider,
+                      pressed && { backgroundColor: colors.surfaceVariant },
+                    ]}
+                  >
+                    <View style={[styles.cardIconBox, primary && { backgroundColor: colors.primary }]}>
+                      <AppIcon
+                        name={item.icon}
+                        size={24}
+                        color={primary ? colors.onPrimary : colors.onPrimaryContainer}
+                      />
                     </View>
-                    <View style={{ flex: 1, gap: 4 }}>
+                    <View style={{ flex: 1, gap: 2 }}>
                       <View style={styles.qaTitleRow}>
                         <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
                           {item.title}
@@ -924,10 +948,14 @@ export default function HomeDashboardScreen() {
                         {item.desc}
                       </Text>
                     </View>
-                  </View>
-                  <AppIcon name="chevron_right" size={22} color={colors.onSurfaceVariant} />
-                </Pressable>
-              ))}
+                    <AppIcon
+                      name="chevron_right"
+                      size={22}
+                      color={primary ? colors.primary : colors.onSurfaceVariant}
+                    />
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
 
@@ -1061,6 +1089,11 @@ export default function HomeDashboardScreen() {
           )}
         </View>
       </ScrollView>
+      {!isSpecialist && !isResolvingRole && (
+        <View style={styles.floatingHelp} pointerEvents="box-none">
+          <NeedHelpButton floating />
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -1068,7 +1101,37 @@ export default function HomeDashboardScreen() {
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     scrollContent: {
-      paddingBottom: SPACING.xl,
+      paddingBottom: 96,
+    },
+    floatingHelp: {
+      position: 'absolute',
+      right: SPACING.page,
+      bottom: SPACING.lg,
+    },
+    groupCard: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      borderRadius: RADIUS.default,
+      overflow: 'hidden',
+    },
+    groupRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.md,
+      minHeight: 72,
+      padding: SPACING.lg,
+    },
+    groupRowDivider: {
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
+    },
+    regionScroll: {
+      marginHorizontal: -SPACING.page,
+    },
+    regionPillSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
     },
     topBar: {
       paddingHorizontal: SPACING.page,
@@ -1095,7 +1158,7 @@ const createStyles = (colors: ThemeColors) =>
     topActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: SPACING.sm,
     },
     langSwitch: {
       flexDirection: 'row',
@@ -1107,7 +1170,7 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.outlineVariant,
     },
     langBtn: {
-      minHeight: 32,
+      minHeight: 48,
       paddingHorizontal: 10,
       borderRadius: RADIUS.full,
       alignItems: 'center',
@@ -1121,8 +1184,8 @@ const createStyles = (colors: ThemeColors) =>
       fontWeight: '600',
     },
     circleBtn: {
-      width: 40,
-      height: 40,
+      width: 44,
+      height: 44,
       borderRadius: RADIUS.full,
       backgroundColor: colors.surface,
       borderWidth: 1,
@@ -1136,8 +1199,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     unreadDot: {
       position: 'absolute',
-      top: 9,
-      right: 9,
+      top: 11,
+      right: 11,
       width: 8,
       height: 8,
       borderRadius: 4,
@@ -1269,11 +1332,11 @@ const createStyles = (colors: ThemeColors) =>
     },
     regionGrid: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
       gap: SPACING.sm,
+      paddingHorizontal: SPACING.page,
     },
     regionPill: {
-      minHeight: 44,
+      minHeight: 48,
       paddingHorizontal: SPACING.lg,
       borderRadius: RADIUS.full,
       backgroundColor: colors.surface,
@@ -1284,9 +1347,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: SPACING.xs,
     },
     tipCard: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.outline,
+      backgroundColor: colors.surfaceVariant,
       borderRadius: RADIUS.default,
       padding: SPACING.lg,
       gap: SPACING.sm,
@@ -1316,7 +1377,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      minHeight: 44,
+      minHeight: 48,
       alignSelf: 'flex-start',
     },
     qaTitleRow: {
@@ -1374,7 +1435,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: SPACING.sm,
     },
     seeAllBtn: {
-      minHeight: 44,
+      minHeight: 48,
       justifyContent: 'center',
       paddingHorizontal: SPACING.xs,
     },
@@ -1402,10 +1463,11 @@ const createStyles = (colors: ThemeColors) =>
       fontVariant: ['tabular-nums'],
     },
     specialistBanner: {
-      backgroundColor: colors.surface,
+      backgroundColor: colors.primaryContainer,
       borderWidth: 1,
       borderColor: colors.outline,
       borderRadius: RADIUS.default,
+      marginTop: SPACING.sm,
       padding: SPACING.lg,
       gap: SPACING.sm,
     },
@@ -1428,7 +1490,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       gap: 6,
       marginTop: 4,
-      minHeight: 36,
+      minHeight: 48,
     },
     spPortalCard: {
       backgroundColor: colors.surface,
@@ -1544,6 +1606,6 @@ const createStyles = (colors: ThemeColors) =>
       paddingTop: SPACING.sm,
       borderTopWidth: 1,
       borderTopColor: colors.outlineVariant,
-      minHeight: 44,
+      minHeight: 48,
     },
   });

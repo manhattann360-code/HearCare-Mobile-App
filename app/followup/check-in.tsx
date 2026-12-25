@@ -283,7 +283,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: SPACING.xs,
     },
     symptomChip: {
-      minHeight: 44,
+      minHeight: 48,
       paddingHorizontal: 14,
       borderRadius: RADIUS.full,
       borderWidth: 1,

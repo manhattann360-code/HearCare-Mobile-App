@@ -88,7 +88,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       borderWidth: 1.5,
       borderColor: colors.outline,
-      borderRadius: RADIUS.default,
+      borderRadius: RADIUS.md,
       paddingHorizontal: SPACING.lg,
     },
     boxFocused: {

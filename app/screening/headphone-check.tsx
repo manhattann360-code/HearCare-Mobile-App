@@ -271,6 +271,11 @@ export default function HeadphoneCheckScreen() {
                         size={18}
                         color={active ? colors.primary : colors.onSurfaceVariant}
                       />
+                      {active && (
+                        <View style={styles.profileCheck}>
+                          <AppIcon name="check" size={14} color={colors.primary} />
+                        </View>
+                      )}
                       <Text
                         style={[
                           TYPOGRAPHY.labelSm,
@@ -287,19 +292,6 @@ export default function HeadphoneCheckScreen() {
                 })}
               </View>
             </Card>
-
-            <View style={{ gap: 10, marginTop: SPACING.xs }}>
-              <Button
-                label={t('common.continue')}
-                disabled={isNativeBlocked}
-                onPress={() => void handleContinueFromConnect()}
-              />
-              <Button
-                variant="ghost"
-                label={t('screening.noHeadphonesOption')}
-                onPress={() => setShowNoHeadphoneModal(true)}
-              />
-            </View>
           </>
         )}
 
@@ -336,7 +328,7 @@ export default function HeadphoneCheckScreen() {
               {channelFeedback && (
                 <View style={[styles.feedbackBox, { backgroundColor: colors.warningContainer }]}>
                   <AppIcon name="warning" size={18} color={colors.onWarningContainer} />
-                  <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onWarningContainer, flex: 1, fontSize: 13 }]}>
+                  <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onWarningContainer, flex: 1, fontSize: 14 }]}>
                     {channelFeedback}
                   </Text>
                 </View>
@@ -410,6 +402,21 @@ export default function HeadphoneCheckScreen() {
         )}
       </ScrollView>
 
+      {phase === 'connect' && (
+        <View style={styles.footer}>
+          <Button
+            label={t('common.continue')}
+            disabled={isNativeBlocked}
+            onPress={() => void handleContinueFromConnect()}
+          />
+          <Button
+            variant="ghost"
+            label={t('screening.noHeadphonesOption')}
+            onPress={() => setShowNoHeadphoneModal(true)}
+          />
+        </View>
+      )}
+
       <HeadphoneGuardOverlay
         visible={phase !== 'connect' && isNativeBlocked}
         onRefresh={() => void hardware.refresh()}
@@ -460,12 +467,21 @@ const createStyles = (colors: ThemeColors) =>
     container: {
       padding: SPACING.lg,
       gap: SPACING.lg,
-      paddingBottom: SPACING.xxl,
+      paddingBottom: SPACING.lg,
+    },
+    footer: {
+      paddingHorizontal: SPACING.lg,
+      paddingTop: SPACING.md,
+      paddingBottom: SPACING.sm,
+      gap: SPACING.xs,
+      backgroundColor: colors.background,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
     },
     closeBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.outline,
@@ -502,6 +518,11 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.outline,
       backgroundColor: colors.surface,
       minHeight: 72,
+    },
+    profileCheck: {
+      position: 'absolute',
+      top: 6,
+      right: 6,
     },
     answerRow: {
       flexDirection: 'row',
@@ -546,7 +567,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     modalOkBtn: {
       minWidth: 64,
-      minHeight: 44,
+      minHeight: 48,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: 12,

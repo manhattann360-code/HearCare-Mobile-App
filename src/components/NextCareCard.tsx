@@ -247,7 +247,7 @@ export function NextCareCard({ data, compact = false }: NextCareCardProps) {
             variant="secondary"
             icon="calendar_month"
             onPress={() => void handleAddRecordToCalendar(recordFollowUp)}
-            style={{ flex: 1, minHeight: 46 }}
+            style={{ flex: 1, minHeight: 48 }}
           />
           <Pressable
             onPress={() => router.push(`/passport/record/${recordFollowUp.id}`)}
@@ -327,7 +327,7 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: 2,
     },
     outlineLink: {
-      minHeight: 46,
+      minHeight: 48,
       paddingHorizontal: SPACING.md,
       borderRadius: RADIUS.md,
       borderWidth: 1,

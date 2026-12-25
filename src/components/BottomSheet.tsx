@@ -25,12 +25,15 @@ export function BottomSheet({
   onClose,
   title,
   right,
+  footer,
   children,
 }: {
   visible: boolean;
   onClose: () => void;
   title?: string;
   right?: ReactNode;
+  /** Pinned below the scrolling body so it stays visible with the keyboard open. */
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -40,7 +43,7 @@ export function BottomSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.overlay}
       >
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('common.close')} />
@@ -69,6 +72,7 @@ export function BottomSheet({
           >
             {children}
           </ScrollView>
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -115,8 +119,8 @@ const createStyles = (colors: ThemeColors) =>
       borderBottomColor: colors.outlineVariant,
     },
     closeBtn: {
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       borderRadius: RADIUS.full,
       alignItems: 'center',
       justifyContent: 'center',
@@ -124,5 +128,11 @@ const createStyles = (colors: ThemeColors) =>
     body: {
       padding: SPACING.lg,
       gap: 16,
+    },
+    footer: {
+      paddingHorizontal: SPACING.lg,
+      paddingTop: SPACING.md,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
     },
   });

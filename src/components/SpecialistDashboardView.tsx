@@ -17,6 +17,7 @@ import type {
   FollowUpIntervention,
   SpecialistAppointment,
   SpecialistCareInbox,
+  SpecialistFollowUpItem,
   SpecialistMe,
   TimeSlot,
 } from '@/api/types';
@@ -25,13 +26,14 @@ import {
   addEatDays,
   eatDateStr,
   formatEatTime,
+  formatLongDate,
   formatShortChipDate,
   openPhone,
   openWhatsApp,
 } from '@/utils/time';
 import { TopBar } from '@/components/TopBar';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Card, Pill } from '@/components/Card';
 import { Input } from '@/components/Input';
 import { BottomSheet } from '@/components/BottomSheet';
 import { AppIcon } from '@/components/AppIcon';
@@ -45,7 +47,8 @@ import {
   type ThemeColors,
 } from '@/theme/tokens';
 
-type Scope = 'today' | 'upcoming' | 'past' | 'inbox';
+type MainTab = 'appointments' | 'hearing_aids' | 'follow_ups' | 'inbox';
+type ApptScope = 'today' | 'upcoming' | 'past';
 
 const OUTCOME_INTERVENTIONS: { key: FollowUpIntervention; labelKey: string }[] = [
   { key: 'assessment_performed', labelKey: 'followUp.intAssessment' },
@@ -72,7 +75,8 @@ export function SpecialistDashboardView({
   const accessToken = useAuthStore((s) => s.accessToken);
   const lang = useAuthStore((s) => s.language);
 
-  const [scope, setScope] = useState<Scope>('today');
+  const [mainTab, setMainTab] = useState<MainTab>('appointments');
+  const [apptScope, setApptScope] = useState<ApptScope>('today');
   const [cancelTarget, setCancelTarget] = useState<SpecialistAppointment | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [rescheduleTarget, setRescheduleTarget] = useState<SpecialistAppointment | null>(null);
@@ -83,6 +87,11 @@ export function SpecialistDashboardView({
   const [outcomeRecommendations, setOutcomeRecommendations] = useState('');
   const [outcomeNextDate, setOutcomeNextDate] = useState('');
   const [outcomeNextReason, setOutcomeNextReason] = useState('');
+  const [replyAidTarget, setReplyAidTarget] = useState<SpecialistCareInbox['hearingAidChecks'][number] | null>(null);
+  const [replyAidText, setReplyAidText] = useState('');
+  const [followUpTarget, setFollowUpTarget] = useState<{ patientId: string; patientName: string } | null>(null);
+  const [followUpDateInput, setFollowUpDateInput] = useState(() => addEatDays(eatDateStr(new Date()), 7));
+  const [followUpReasonInput, setFollowUpReasonInput] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
 
   const meQuery = useQuery({
@@ -92,15 +101,21 @@ export function SpecialistDashboardView({
   });
 
   const apptsQuery = useQuery({
-    queryKey: ['specialist-appointments', accessToken, scope, lang],
-    queryFn: () => api.get<SpecialistAppointment[]>('/specialist/appointments', { scope }),
-    enabled: !!accessToken && meQuery.data?.state === 'approved' && scope !== 'inbox',
+    queryKey: ['specialist-appointments', accessToken, apptScope, lang],
+    queryFn: () => api.get<SpecialistAppointment[]>('/specialist/appointments', { scope: apptScope }),
+    enabled: !!accessToken && meQuery.data?.state === 'approved' && mainTab === 'appointments',
   });
 
   const inboxQuery = useQuery({
     queryKey: ['specialist-care-inbox', accessToken],
     queryFn: () => api.get<SpecialistCareInbox>('/specialist/care-inbox'),
-    enabled: !!accessToken && meQuery.data?.state === 'approved' && scope === 'inbox',
+    enabled: !!accessToken && meQuery.data?.state === 'approved',
+  });
+
+  const followUpsQuery = useQuery({
+    queryKey: ['specialist-follow-ups', accessToken],
+    queryFn: () => api.get<SpecialistFollowUpItem[]>('/specialist/follow-ups'),
+    enabled: !!accessToken && meQuery.data?.state === 'approved' && mainTab === 'follow_ups',
   });
 
   const slotsQuery = useQuery({
@@ -114,8 +129,13 @@ export function SpecialistDashboardView({
       meQuery.refetch(),
       queryClient.invalidateQueries({ queryKey: ['specialist-appointments'] }),
       queryClient.invalidateQueries({ queryKey: ['specialist-care-inbox'] }),
+      queryClient.invalidateQueries({ queryKey: ['specialist-follow-ups'] }),
     ]);
   };
+
+  const openAidCount = (inboxQuery.data?.hearingAidChecks ?? []).filter(
+    (h) => h.status === 'submitted',
+  ).length;
 
   if (!accessToken) {
     return (
@@ -186,11 +206,56 @@ export function SpecialistDashboardView({
     }
   };
 
-  const updateAidStatus = async (id: string, status: 'reviewed' | 'resolved') => {
+  const updateAidStatus = async (
+    id: string,
+    status: 'reviewed' | 'resolved',
+    clinicResponse?: string,
+  ) => {
     setActionBusy(true);
     try {
-      await api.patch(`/specialist/hearing-aid-checks/${id}`, { status });
+      await api.patch(`/specialist/hearing-aid-checks/${id}`, {
+        status,
+        clinicResponse: clinicResponse?.trim() || undefined,
+      });
+      setReplyAidTarget(null);
+      setReplyAidText('');
       await refreshAll();
+    } catch (e) {
+      Alert.alert(t('common.errorTitle'), e instanceof ApiError ? e.message : t('common.errorBody'));
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const openFollowUpSheet = (
+    patientId: string,
+    patientName: string,
+    existingDate?: string | null,
+    existingReason?: string,
+  ) => {
+    setFollowUpTarget({ patientId, patientName });
+    setFollowUpDateInput(
+      existingDate ? existingDate.slice(0, 10) : addEatDays(eatDateStr(new Date()), 7),
+    );
+    setFollowUpReasonInput(existingReason || '');
+  };
+
+  const submitClientFollowUp = async () => {
+    if (!followUpTarget) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(followUpDateInput.trim())) {
+      Alert.alert(t('common.errorTitle'), 'Please enter a date in YYYY-MM-DD format.');
+      return;
+    }
+    setActionBusy(true);
+    try {
+      await api.post(`/specialist/patients/${followUpTarget.patientId}/follow-up`, {
+        nextFollowUpDate: followUpDateInput.trim(),
+        reason: followUpReasonInput.trim() || undefined,
+      });
+      setFollowUpTarget(null);
+      setFollowUpReasonInput('');
+      await refreshAll();
+      Alert.alert(t('followUp.setFollowUpTitle'), t('followUp.setFollowUpSaved'));
     } catch (e) {
       Alert.alert(t('common.errorTitle'), e instanceof ApiError ? e.message : t('common.errorBody'));
     } finally {
@@ -317,47 +382,352 @@ export function SpecialistDashboardView({
                     icon="schedule"
                     label={t('specialistPortal.scheduleBtn')}
                     onPress={() => router.push('/specialist/schedule')}
-                    style={{ flex: 1, minHeight: 46 }}
+                    style={{ flex: 1, minHeight: 48 }}
                   />
                   <Button
                     variant="outline"
                     icon="person"
                     label={t('specialistPortal.editProfileBtn')}
                     onPress={() => router.push('/specialist/profile-edit')}
-                    style={{ flex: 1, minHeight: 46 }}
+                    style={{ flex: 1, minHeight: 48 }}
                   />
                 </View>
               </Card>
             )}
 
-            {/* Scope Tabs */}
+            {/* 4 Clean Top-Level Portal Tabs */}
             <View style={styles.tabsRow}>
-              {(['today', 'upcoming', 'past', 'inbox'] as Scope[]).map((tab) => {
-                const active = scope === tab;
+              {(
+                [
+                  { key: 'appointments', label: t('followUp.portalTabAppointments') },
+                  { key: 'hearing_aids', label: t('followUp.portalTabHearingAids'), badge: openAidCount },
+                  { key: 'follow_ups', label: t('followUp.portalTabFollowUps') },
+                  { key: 'inbox', label: t('followUp.portalTabInbox') },
+                ] as { key: MainTab; label: string; badge?: number }[]
+              ).map((tab) => {
+                const active = mainTab === tab.key;
                 return (
                   <Pressable
-                    key={tab}
-                    onPress={() => setScope(tab)}
+                    key={tab.key}
+                    onPress={() => setMainTab(tab.key)}
                     accessibilityRole="tab"
                     accessibilityState={{ selected: active }}
                     style={[styles.tabPill, active && { backgroundColor: colors.primary }]}
                   >
-                    <Text
-                      style={[
-                        TYPOGRAPHY.labelSm,
-                        { color: active ? colors.onPrimary : colors.onSurfaceVariant },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {tab === 'inbox' ? t('followUp.careInboxTab') : t(`specialistPortal.scope_${tab}`)}
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Text
+                        style={[
+                          TYPOGRAPHY.labelSm,
+                          { color: active ? colors.onPrimary : colors.onSurfaceVariant },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {tab.label}
+                      </Text>
+                      {!!tab.badge && tab.badge > 0 && (
+                        <View
+                          style={{
+                            minWidth: 18,
+                            height: 18,
+                            borderRadius: 9,
+                            paddingHorizontal: 4,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: active ? colors.onPrimary : colors.warning,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '700',
+                              color: active ? colors.primary : '#FFFFFF',
+                            }}
+                          >
+                            {tab.badge}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
                   </Pressable>
                 );
               })}
             </View>
 
-            {/* Care Inbox View */}
-            {scope === 'inbox' ? (
+            {/* Sub-filter pills when Appointments tab is active */}
+            {mainTab === 'appointments' && (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {(['today', 'upcoming', 'past'] as ApptScope[]).map((sc) => {
+                  const active = apptScope === sc;
+                  return (
+                    <Pressable
+                      key={sc}
+                      onPress={() => setApptScope(sc)}
+                      style={[
+                        styles.dateChip,
+                        active && { backgroundColor: colors.primaryContainer, borderColor: colors.primary },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          TYPOGRAPHY.labelSm,
+                          { color: active ? colors.primary : colors.onSurfaceVariant },
+                        ]}
+                      >
+                        {t(`specialistPortal.scope_${sc}`)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+
+            {/* Dedicated Hearing-Aid Reports Tab */}
+            {mainTab === 'hearing_aids' ? (
+              inboxQuery.isLoading ? (
+                <SkeletonList count={2} />
+              ) : inboxQuery.isError ? (
+                <ErrorState onRetry={() => void inboxQuery.refetch()} />
+              ) : (inboxQuery.data?.hearingAidChecks ?? []).length === 0 ? (
+                <EmptyState
+                  icon="hearing_aid"
+                  title={t('followUp.portalTabHearingAids')}
+                  body={t('followUp.hearingAidsEmpty')}
+                />
+              ) : (
+                <View style={{ gap: 14 }}>
+                  {(inboxQuery.data?.hearingAidChecks ?? []).map((h) => {
+                    const soundIssue = h.sound !== 'clear';
+                    const comfortIssue = h.comfort !== 'comfortable';
+                    return (
+                      <Card
+                        key={h.id}
+                        style={{
+                          gap: 10,
+                          borderLeftWidth: 4,
+                          borderLeftColor:
+                            h.status === 'resolved'
+                              ? colors.success
+                              : soundIssue || comfortIssue || h.problems.length > 0
+                                ? colors.warning
+                                : colors.primary,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                              {h.patientName}
+                            </Text>
+                            <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
+                              {h.dailyHours}h/day
+                              {h.createdAt ? ` · ${formatLongDate(h.createdAt, lang)}` : ''}
+                            </Text>
+                          </View>
+                          <Pill
+                            label={h.status}
+                            tone={h.status === 'resolved' ? 'green' : h.status === 'reviewed' ? 'blue' : 'amber'}
+                          />
+                        </View>
+
+                        {/* Issue summary chips */}
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                          <Pill
+                            label={h.sound.replace(/_/g, ' ')}
+                            tone={soundIssue ? 'amber' : 'green'}
+                          />
+                          <Pill
+                            label={h.comfort.replace(/_/g, ' ')}
+                            tone={comfortIssue ? 'amber' : 'blue'}
+                          />
+                          {h.problems.map((p) => (
+                            <Pill key={p} label={p.replace(/_/g, ' ')} tone="amber" />
+                          ))}
+                        </View>
+
+                        {!!h.otherProblemNote && (
+                          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>
+                            {h.otherProblemNote}
+                          </Text>
+                        )}
+
+                        {/* Connected Next Follow-Up strip */}
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: 10,
+                            borderRadius: RADIUS.md,
+                            backgroundColor: colors.surfaceVariant,
+                          }}
+                        >
+                          <AppIcon name="event_available" size={18} color={colors.primary} />
+                          <View style={{ flex: 1 }}>
+                            <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurface }]}>
+                              {h.nextFollowUpDate
+                                ? `${t('followUp.nextAppointment')}: ${formatShortChipDate(h.nextFollowUpDate.slice(0, 10), lang)}`
+                                : t('followUp.noFollowUpScheduled')}
+                            </Text>
+                            {!!h.nextFollowUpReason && (
+                              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 12 }]}>
+                                {h.nextFollowUpReason}
+                              </Text>
+                            )}
+                          </View>
+                        </View>
+
+                        {!!h.clinicResponse && (
+                          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.primary, fontSize: 13 }]}>
+                            {h.clinicResponse}
+                          </Text>
+                        )}
+
+                        {/* Clinic Actions: Call, WhatsApp, Set Follow-Up, Reply / Resolve */}
+                        <View style={styles.controlsWrap}>
+                          {!!h.patientPhone && (
+                            <>
+                              <Pressable onPress={() => openPhone(h.patientPhone)} style={styles.smallActionBtn}>
+                                <AppIcon name="call" size={16} color={colors.primary} />
+                                <Text style={[TYPOGRAPHY.labelSm, { color: colors.primary }]}>
+                                  {t('specialistPortal.callPatient')}
+                                </Text>
+                              </Pressable>
+                              <Pressable onPress={() => openWhatsApp(h.patientPhone)} style={styles.smallActionBtn}>
+                                <AppIcon name="chat" size={16} color={colors.success} />
+                                <Text style={[TYPOGRAPHY.labelSm, { color: colors.success }]}>
+                                  WhatsApp
+                                </Text>
+                              </Pressable>
+                            </>
+                          )}
+                          {!!h.patientId && (
+                            <Pressable
+                              disabled={actionBusy}
+                              onPress={() =>
+                                openFollowUpSheet(
+                                  h.patientId,
+                                  h.patientName,
+                                  h.nextFollowUpDate,
+                                  h.nextFollowUpReason,
+                                )
+                              }
+                              style={[styles.controlBtn, { backgroundColor: colors.primaryContainer }]}
+                            >
+                              <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
+                                {t('followUp.setFollowUpBtn')}
+                              </Text>
+                            </Pressable>
+                          )}
+                          {h.status !== 'resolved' && (
+                            <Pressable
+                              disabled={actionBusy}
+                              onPress={() => {
+                                setReplyAidTarget(h);
+                                setReplyAidText(h.clinicResponse || '');
+                              }}
+                              style={[styles.controlBtn, { backgroundColor: colors.successContainer }]}
+                            >
+                              <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSuccessContainer }]}>
+                                {t('followUp.replyAndUpdateBtn')}
+                              </Text>
+                            </Pressable>
+                          )}
+                        </View>
+                      </Card>
+                    );
+                  })}
+                </View>
+              )
+            ) : mainTab === 'follow_ups' ? (
+              /* Dedicated Follow-Ups Tab */
+              followUpsQuery.isLoading ? (
+                <SkeletonList count={2} />
+              ) : followUpsQuery.isError ? (
+                <ErrorState onRetry={() => void followUpsQuery.refetch()} />
+              ) : (followUpsQuery.data ?? []).length === 0 ? (
+                <EmptyState
+                  icon="event_available"
+                  title={t('followUp.portalTabFollowUps')}
+                  body={t('followUp.followUpsEmpty')}
+                />
+              ) : (
+                <View style={{ gap: 14 }}>
+                  {(followUpsQuery.data ?? []).map((f) => {
+                    const sourceLabel =
+                      f.source === 'appointment'
+                        ? t('followUp.sourceAppointment')
+                        : f.source === 'clinic_outcome'
+                          ? t('followUp.sourceClinicOutcome')
+                          : t('followUp.sourcePatientUpload');
+                    return (
+                      <Card key={f.id} style={{ gap: 10, borderLeftWidth: 4, borderLeftColor: colors.primary }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text style={[TYPOGRAPHY.labelMd, styles.tabularNums, { color: colors.primary }]}>
+                              {formatShortChipDate(f.nextFollowUpDate.slice(0, 10), lang)}
+                            </Text>
+                            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                              {f.patientName}
+                            </Text>
+                            {!!f.reason && (
+                              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
+                                {f.reason}
+                              </Text>
+                            )}
+                          </View>
+                          <Pill label={sourceLabel} tone="blue" />
+                        </View>
+
+                        {f.openHearingAidReports > 0 && (
+                          <View style={{ alignSelf: 'flex-start' }}>
+                            <Pill
+                              label={t('followUp.openAidReportsBadge', { count: f.openHearingAidReports })}
+                              tone="amber"
+                              icon="hearing_aid"
+                            />
+                          </View>
+                        )}
+
+                        <View style={styles.controlsWrap}>
+                          {!!f.patientPhone && (
+                            <>
+                              <Pressable onPress={() => openPhone(f.patientPhone)} style={styles.smallActionBtn}>
+                                <AppIcon name="call" size={16} color={colors.primary} />
+                                <Text style={[TYPOGRAPHY.labelSm, { color: colors.primary }]}>
+                                  {t('specialistPortal.callPatient')}
+                                </Text>
+                              </Pressable>
+                              <Pressable onPress={() => openWhatsApp(f.patientPhone)} style={styles.smallActionBtn}>
+                                <AppIcon name="chat" size={16} color={colors.success} />
+                                <Text style={[TYPOGRAPHY.labelSm, { color: colors.success }]}>
+                                  WhatsApp
+                                </Text>
+                              </Pressable>
+                            </>
+                          )}
+                          <Pressable
+                            disabled={actionBusy}
+                            onPress={() =>
+                              openFollowUpSheet(
+                                f.patientId,
+                                f.patientName,
+                                f.nextFollowUpDate,
+                                f.reason,
+                              )
+                            }
+                            style={[styles.controlBtn, { backgroundColor: colors.primaryContainer }]}
+                          >
+                            <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
+                              {t('followUp.setFollowUpBtn')}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </Card>
+                    );
+                  })}
+                </View>
+              )
+            ) : mainTab === 'inbox' ? (
+              /* Help Requests & Pre-Visit Check-ins Tab */
               inboxQuery.isLoading ? (
                 <SkeletonList count={2} />
               ) : inboxQuery.isError ? (
@@ -365,7 +735,6 @@ export function SpecialistDashboardView({
               ) : (
                 <View style={{ gap: 14 }}>
                   {(inboxQuery.data?.helpRequests.length ?? 0) === 0 &&
-                  (inboxQuery.data?.hearingAidChecks.length ?? 0) === 0 &&
                   (inboxQuery.data?.checkIns.length ?? 0) === 0 ? (
                     <EmptyState
                       icon="inbox"
@@ -415,37 +784,6 @@ export function SpecialistDashboardView({
                               </>
                             )}
                           </View>
-                        </Card>
-                      ))}
-
-                      {(inboxQuery.data?.hearingAidChecks ?? []).map((h) => (
-                        <Card key={h.id} style={{ gap: 8, borderLeftWidth: 3, borderLeftColor: colors.warning }}>
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-                              {h.patientName} · {h.dailyHours}h/day
-                            </Text>
-                            <Text style={[TYPOGRAPHY.labelSm, { color: colors.primary }]}>{h.status}</Text>
-                          </View>
-                          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
-                            {h.comfort.replace(/_/g, ' ')} · {h.sound.replace(/_/g, ' ')}
-                            {h.problems.length ? ` · ${h.problems.map((p) => p.replace(/_/g, ' ')).join(', ')}` : ''}
-                          </Text>
-                          {!!h.otherProblemNote && (
-                            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface }]}>{h.otherProblemNote}</Text>
-                          )}
-                          {h.status !== 'resolved' && (
-                            <View style={styles.controlsWrap}>
-                              <Pressable
-                                disabled={actionBusy}
-                                onPress={() => void updateAidStatus(h.id, 'resolved')}
-                                style={[styles.controlBtn, { backgroundColor: colors.successContainer }]}
-                              >
-                                <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSuccessContainer }]}>
-                                  {t('followUp.markResolved')}
-                                </Text>
-                              </Pressable>
-                            </View>
-                          )}
                         </Card>
                       ))}
 
@@ -675,7 +1013,7 @@ export function SpecialistDashboardView({
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 10,
-                    minHeight: 42,
+                    minHeight: 48,
                     paddingHorizontal: 10,
                     borderRadius: RADIUS.sm,
                     backgroundColor: checked ? colors.primaryContainer : colors.surfaceVariant,
@@ -753,6 +1091,82 @@ export function SpecialistDashboardView({
         />
       </BottomSheet>
 
+      {/* Hearing-Aid Reply & Status Bottom Sheet */}
+      <BottomSheet
+        visible={Boolean(replyAidTarget)}
+        onClose={() => setReplyAidTarget(null)}
+        title={t('followUp.replySheetTitle')}
+      >
+        <View style={{ gap: SPACING.sm }}>
+          {replyAidTarget && (
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
+              {replyAidTarget.patientName} · {replyAidTarget.sound.replace(/_/g, ' ')}
+            </Text>
+          )}
+          <Input
+            label={t('followUp.replyInputLabel')}
+            value={replyAidText}
+            onChangeText={setReplyAidText}
+            placeholder={t('followUp.replyInputPlaceholder')}
+            multiline
+            numberOfLines={3}
+          />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button
+              label={t('followUp.markReviewed')}
+              variant="secondary"
+              loading={actionBusy}
+              onPress={() =>
+                replyAidTarget && void updateAidStatus(replyAidTarget.id, 'reviewed', replyAidText)
+              }
+              style={{ flex: 1 }}
+            />
+            <Button
+              label={t('followUp.markResolved')}
+              loading={actionBusy}
+              onPress={() =>
+                replyAidTarget && void updateAidStatus(replyAidTarget.id, 'resolved', replyAidText)
+              }
+              style={{ flex: 1 }}
+            />
+          </View>
+        </View>
+      </BottomSheet>
+
+      {/* Set / Schedule Client Next Follow-Up Bottom Sheet */}
+      <BottomSheet
+        visible={Boolean(followUpTarget)}
+        onClose={() => setFollowUpTarget(null)}
+        title={t('followUp.setFollowUpTitle')}
+      >
+        <View style={{ gap: SPACING.sm }}>
+          {followUpTarget && (
+            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+              {followUpTarget.patientName}
+            </Text>
+          )}
+          <Input
+            label={t('followUp.setFollowUpDateLabel')}
+            value={followUpDateInput}
+            onChangeText={setFollowUpDateInput}
+            placeholder="2026-12-30"
+          />
+          <Input
+            label={t('followUp.setFollowUpReasonLabel')}
+            value={followUpReasonInput}
+            onChangeText={setFollowUpReasonInput}
+            placeholder={t('followUp.setFollowUpReasonPlaceholder')}
+            multiline
+            numberOfLines={2}
+          />
+          <Button
+            label={t('followUp.setFollowUpBtn')}
+            loading={actionBusy}
+            onPress={() => void submitClientFollowUp()}
+          />
+        </View>
+      </BottomSheet>
+
       {/* Reschedule Slot Picker Bottom Sheet */}
       <BottomSheet
         visible={Boolean(rescheduleTarget)}
@@ -827,7 +1241,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     tabPill: {
       flex: 1,
-      minHeight: 42,
+      minHeight: 48,
       borderRadius: RADIUS.full,
       alignItems: 'center',
       justifyContent: 'center',
@@ -841,7 +1255,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: RADIUS.md,
       borderWidth: 1,
       borderColor: colors.outline,
-      minHeight: 40,
+      minHeight: 48,
     },
     controlsWrap: {
       flexDirection: 'row',
@@ -855,7 +1269,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: 12,
       paddingVertical: 8,
       borderRadius: RADIUS.md,
-      minHeight: 38,
+      minHeight: 48,
       justifyContent: 'center',
     },
     dateChip: {
@@ -871,7 +1285,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: 10,
       borderRadius: RADIUS.md,
       backgroundColor: colors.primaryContainer,
-      minHeight: 44,
+      minHeight: 48,
       justifyContent: 'center',
     },
     tabularNums: {

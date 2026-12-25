@@ -105,7 +105,7 @@ export default function VolumeSettingsScreen() {
         <Card soft style={styles.safetyCard}>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
             <AppIcon name="verified_user" size={20} color={colors.primary} />
-            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1, fontSize: 13, lineHeight: 19 }]}>
+            <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1, fontSize: 14, lineHeight: 20 }]}>
               {t('screening.volumeSafetyNote')}
             </Text>
           </View>
@@ -186,14 +186,15 @@ export default function VolumeSettingsScreen() {
           </View>
         )}
 
-        <View style={{ marginTop: SPACING.xs }}>
-          <Button
-            label={t('common.continue')}
-            disabled={!isReady}
-            onPress={() => void handleContinue()}
-          />
-        </View>
       </ScrollView>
+
+      <View style={styles.footer}>
+        <Button
+          label={t('common.continue')}
+          disabled={!isReady}
+          onPress={() => void handleContinue()}
+        />
+      </View>
 
       <HeadphoneGuardOverlay
         visible={isDisconnected}
@@ -212,12 +213,20 @@ const createStyles = (colors: ThemeColors) =>
     container: {
       padding: SPACING.lg,
       gap: SPACING.lg,
-      paddingBottom: SPACING.xxl,
+      paddingBottom: SPACING.lg,
+    },
+    footer: {
+      paddingHorizontal: SPACING.lg,
+      paddingTop: SPACING.md,
+      paddingBottom: SPACING.sm,
+      backgroundColor: colors.background,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
     },
     closeBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.outline,
@@ -249,6 +258,6 @@ const createStyles = (colors: ThemeColors) =>
       borderWidth: 1.5,
       borderColor: colors.outline,
       backgroundColor: colors.surface,
-      minHeight: 54,
+      minHeight: 56,
     },
   });

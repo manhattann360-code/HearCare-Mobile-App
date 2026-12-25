@@ -92,16 +92,14 @@ function ClinicalTabBar({ state, descriptors, navigation }: any) {
             accessibilityLabel={label}
             style={({ pressed }) => [
               styles.tabItem,
-              compact && styles.tabItemCompact,
-              focused && styles.tabItemActive,
-              !focused && pressed && { backgroundColor: colors.surfaceVariant },
+              !focused && pressed && { opacity: 0.7 },
             ]}
           >
-            <View>
+            <View style={[styles.iconPill, focused && styles.iconPillActive]}>
               <AppIcon
                 name={iconName}
                 size={22}
-                color={focused ? colors.onPrimary : colors.onSurfaceVariant}
+                color={focused ? colors.primary : colors.onSurfaceVariant}
               />
               {showStatusDot && (
                 <View
@@ -117,10 +115,10 @@ function ClinicalTabBar({ state, descriptors, navigation }: any) {
               style={[
                 TYPOGRAPHY.labelSm,
                 {
-                  fontSize: compact ? 11.5 : 13,
-                  lineHeight: compact ? 16 : 18,
+                  fontSize: compact ? 11.5 : 12,
+                  lineHeight: 16,
                   fontWeight: focused ? '700' : '600',
-                  color: focused ? colors.onPrimary : colors.onSurfaceVariant,
+                  color: focused ? colors.primary : colors.onSurfaceVariant,
                 },
               ]}
             >
@@ -157,32 +155,33 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surface,
       borderTopWidth: 1,
       borderTopColor: colors.outlineVariant,
-      paddingHorizontal: SPACING.md,
+      paddingHorizontal: SPACING.sm,
       paddingTop: SPACING.sm,
-      gap: SPACING.xs,
     },
     barCompact: {
-      paddingHorizontal: SPACING.sm,
+      paddingHorizontal: SPACING.xs,
     },
     tabItem: {
       flex: 1,
-      minHeight: SPACING.tapMin,
+      minHeight: 56,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    iconPill: {
+      width: 56,
+      height: 32,
       borderRadius: RADIUS.full,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: SPACING.xs,
-      gap: 2,
     },
-    tabItemCompact: {
-      paddingHorizontal: 2,
-    },
-    tabItemActive: {
-      backgroundColor: colors.primary,
+    iconPillActive: {
+      backgroundColor: colors.primaryContainer,
     },
     statusDot: {
       position: 'absolute',
-      top: -1,
-      right: -3,
+      top: 2,
+      right: 10,
       width: 8,
       height: 8,
       borderRadius: 4,

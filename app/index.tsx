@@ -26,21 +26,17 @@ export default function SplashScreen() {
   useEffect(() => {
     if (!hydrated) return;
 
-    const timer = setTimeout(() => {
-      if (!accessToken || !user) {
-        router.replace('/(auth)/login');
-      } else if (needsRoleSelection) {
-        router.replace('/(auth)/role-select');
-      } else if (user.role === 'specialist' && !user.phoneVerified) {
-        router.replace({ pathname: '/(auth)/verify-phone', params: { mode: 'specialist' } });
-      } else if (user.role === 'specialist') {
-        router.replace('/(tabs)/specialist');
-      } else {
-        router.replace('/(tabs)');
-      }
-    }, 400);
-
-    return () => clearTimeout(timer);
+    if (!accessToken || !user) {
+      router.replace('/(auth)/login');
+    } else if (needsRoleSelection) {
+      router.replace('/(auth)/role-select');
+    } else if (user.role === 'specialist' && !user.phoneVerified) {
+      router.replace({ pathname: '/(auth)/verify-phone', params: { mode: 'specialist' } });
+    } else if (user.role === 'specialist') {
+      router.replace('/(tabs)/specialist');
+    } else {
+      router.replace('/(tabs)');
+    }
   }, [hydrated, accessToken, user, needsRoleSelection, router]);
 
   return (

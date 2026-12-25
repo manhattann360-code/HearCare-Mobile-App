@@ -12,6 +12,7 @@ import { getOfflineArticles, removeOfflineArticle } from '@/utils/offlineArticle
 import { AppIcon } from '@/components/AppIcon';
 import { Card, Pill } from '@/components/Card';
 import { Input } from '@/components/Input';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
 import {
   RADIUS,
@@ -82,30 +83,14 @@ export default function LearnHubScreen() {
           onChangeText={setSearch}
         />
 
-        {/* Tabs: All topics | Saved */}
-        <View style={styles.tabs} accessibilityRole="tablist">
-          {(['all', 'saved'] as const).map((k) => {
-            const active = tab === k;
-            return (
-              <Pressable
-                key={k}
-                onPress={() => setTab(k)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                style={[styles.tab, active && styles.tabActive]}
-              >
-                <Text
-                  style={[
-                    TYPOGRAPHY.labelLg,
-                    { color: active ? colors.onPrimary : colors.onSurfaceVariant },
-                  ]}
-                >
-                  {k === 'all' ? t('learn.allTopics') : t('learn.saved')}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <SegmentedControl
+          value={tab}
+          onChange={setTab}
+          options={[
+            { key: 'all', label: t('learn.allTopics') },
+            { key: 'saved', label: t('learn.saved') },
+          ]}
+        />
 
         {tab === 'saved' ? (
           offlineSaved.length === 0 ? (
@@ -165,7 +150,10 @@ export default function LearnHubScreen() {
                         <View style={styles.topicIcon}>
                           <AppIcon name={tp.icon} size={22} color={colors.primary} />
                         </View>
-                        <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+                        <Text
+                          numberOfLines={3}
+                          style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}
+                        >
                           {tp.name}
                         </Text>
                         <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
@@ -244,7 +232,7 @@ export default function LearnHubScreen() {
                 </Text>
                 <Pressable
                   onPress={() => router.push('/find/location')}
-                  style={{ minHeight: 44, justifyContent: 'center' }}
+                  style={{ minHeight: 48, justifyContent: 'center' }}
                 >
                   <Text style={[TYPOGRAPHY.labelLg, { color: colors.primary }]}>
                     {t('home.findTitle')} →
@@ -284,32 +272,14 @@ const createStyles = (colors: ThemeColors) =>
       paddingBottom: 32,
       gap: 20,
     },
-    tabs: {
-      flexDirection: 'row',
-      gap: 8,
-      padding: 4,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      borderRadius: RADIUS.default,
-    },
-    tab: {
-      flex: 1,
-      minHeight: 48,
-      borderRadius: RADIUS.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    tabActive: {
-      backgroundColor: colors.primary,
-    },
     topicGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 10,
+      gap: 12,
     },
     topicCard: {
-      width: '48.4%',
+      width: '47.8%',
+      minHeight: 124,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.outline,

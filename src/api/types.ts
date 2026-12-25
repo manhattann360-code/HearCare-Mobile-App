@@ -418,7 +418,10 @@ export type HearingAidProblem =
 
 export interface HearingAidCheck {
   id: string;
+  clinicId?: string | null;
+  clinicName?: string;
   audiologistId: string | null;
+  audiologistName?: string;
   dailyHours: number;
   comfort: HearingAidComfort;
   sound: HearingAidSound;
@@ -460,8 +463,28 @@ export type ClinicalRecordCategory =
   | 'follow_up_plan'
   | 'other';
 
+export interface RegisteredClinicSpecialist {
+  id: string;
+  name: string;
+  title: string;
+}
+
+export interface RegisteredClinic {
+  id: string;
+  name: string;
+  regionName: string;
+  district: string;
+  addressLine: string;
+  phone: string;
+  whatsapp: string;
+  specialists: RegisteredClinicSpecialist[];
+  selectedSpecialist?: RegisteredClinicSpecialist | null;
+}
+
 export interface ClinicalRecord {
   id: string;
+  clinicId?: string | null;
+  clinicMatched?: boolean;
   source: 'patient_upload' | 'clinic_outcome';
   category: ClinicalRecordCategory;
   title: string;
@@ -507,6 +530,7 @@ export interface SpecialistCareInbox {
   }>;
   hearingAidChecks: Array<{
     id: string;
+    patientId: string;
     patientName: string;
     patientPhone: string;
     dailyHours: number;
@@ -516,6 +540,10 @@ export interface SpecialistCareInbox {
     otherProblemNote: string;
     status: 'submitted' | 'reviewed' | 'resolved';
     clinicResponse: string;
+    nextFollowUpDate: string | null;
+    nextFollowUpReason: string;
+    nextFollowUpSource: 'appointment' | 'clinical_record' | null;
+    latestRecordTitle: string;
     createdAt: string | null;
   }>;
   helpRequests: Array<{
@@ -530,4 +558,17 @@ export interface SpecialistCareInbox {
     respondedAt: string | null;
     createdAt: string | null;
   }>;
+}
+
+export interface SpecialistFollowUpItem {
+  id: string;
+  patientId: string;
+  patientName: string;
+  patientPhone: string;
+  usesHearingAid: boolean;
+  nextFollowUpDate: string;
+  reason: string;
+  source: 'appointment' | 'clinic_outcome' | 'patient_upload';
+  recordTitle: string;
+  openHearingAidReports: number;
 }

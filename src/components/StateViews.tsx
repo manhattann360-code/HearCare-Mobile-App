@@ -81,7 +81,9 @@ export function EmptyState({
   onAction,
   secondaryLabel,
   onSecondary,
+  centered,
 }: {
+  centered?: boolean;
   icon?: string;
   title: string;
   body?: string;
@@ -93,7 +95,7 @@ export function EmptyState({
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  return (
+  const card = (
     <Card style={styles.stateCard}>
       <View style={styles.iconCircle}>
         <AppIcon name={icon} size={36} color={colors.primary} />
@@ -119,6 +121,9 @@ export function EmptyState({
       )}
     </Card>
   );
+
+  // `centered` vertically centres the card in the free space of its parent.
+  return centered ? <View style={{ flex: 1, justifyContent: 'center' }}>{card}</View> : card;
 }
 
 export function ErrorState({

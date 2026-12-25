@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { AccessibilityInfo, Platform, useColorScheme } from 'react-native';
 import { useThemeStore, type ThemeMode } from '@/store/useThemeStore';
 
 export type { ThemeMode };
@@ -194,6 +194,7 @@ export const SPACING = {
   section: 24,
   page: 16,
   tapMin: 56,
+  control: 48,
 } as const;
 
 export const FONT = {
@@ -215,23 +216,14 @@ export const TYPOGRAPHY = {
 } as const;
 
 export const MOTION = {
-  stateChange: 120,
+  press: 150,
+  stateChange: 200,
   surfaceEnter: 240,
   surfaceExit: 160,
 } as const;
 
-export const LIGHT_CARD_SHADOW = Platform.select({
-  ios: {
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-  },
-  android: {
-    elevation: 2,
-  },
-  default: {},
-}) as Record<string, unknown>;
+// Light mode separates cards with a hairline border only (no shadow).
+export const LIGHT_CARD_SHADOW = {} as Record<string, unknown>;
 
 export const DARK_CARD_SHADOW = Platform.select({
   ios: {
@@ -262,4 +254,28 @@ export function useTheme() {
 export function useThemedStyles<T>(factory: (colors: ThemeColors, isDark: boolean) => T): T {
   const { colors, isDark } = useTheme();
   return useMemo(() => factory(colors, isDark), [factory, colors, isDark]);
+}
+
+export function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (mounted) setReduced(Boolean(enabled));
+      })
+      .catch(() => {});
+
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
+      if (mounted) setReduced(Boolean(enabled));
+    });
+
+    return () => {
+      mounted = false;
+      sub?.remove?.();
+    };
+  }, []);
+
+  return reduced;
 }

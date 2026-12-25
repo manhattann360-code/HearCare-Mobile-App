@@ -275,7 +275,7 @@ export default function ProfileSettingsScreen() {
                   )
                 }
                 accessibilityRole="button"
-                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 }}
               >
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>

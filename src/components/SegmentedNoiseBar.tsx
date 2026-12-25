@@ -179,7 +179,7 @@ const createStyles = (_colors: ThemeColors) =>
       borderRadius: RADIUS.full,
     },
     retryBtn: {
-      minHeight: 44,
+      minHeight: 48,
       justifyContent: 'center',
     },
     tabularNums: {

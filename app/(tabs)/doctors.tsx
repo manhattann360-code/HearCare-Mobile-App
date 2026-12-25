@@ -107,33 +107,37 @@ export default function DoctorsTabScreen() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={styles.header}>
-        <Text style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground }]}>
+        <Text
+          numberOfLines={2}
+          style={[TYPOGRAPHY.headlineLg, { color: colors.onBackground, flex: 1 }]}
+        >
           {t('find.audiologistsTitle')}
         </Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Pressable
-            onPress={() => router.push('/find/location')}
-            accessibilityRole="button"
-            accessibilityLabel={t('find.guidedSearch')}
-            style={styles.pillAction}
-          >
-            <AppIcon name="location_on" size={18} color={colors.primary} />
-            <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
-              {filters.regionName || t('find.guidedSearch')}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={openFilterSheet}
-            accessibilityRole="button"
-            accessibilityLabel={t('find.filters')}
-            style={styles.filterBtn}
-          >
-            <AppIcon name="tune" size={22} color={colors.onSurface} />
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={openFilterSheet}
+          accessibilityRole="button"
+          accessibilityLabel={t('find.filters')}
+          style={styles.filterBtn}
+        >
+          <AppIcon name="tune" size={22} color={colors.onSurface} />
+        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <Pressable
+          onPress={() => router.push('/find/location')}
+          accessibilityRole="button"
+          accessibilityLabel={t('find.guidedSearch')}
+          style={({ pressed }) => [styles.pillAction, pressed && { opacity: 0.85 }]}
+        >
+          <AppIcon name="location_on" size={18} color={colors.primary} />
+          <Text
+            numberOfLines={1}
+            style={[TYPOGRAPHY.labelMd, { color: colors.primary, flexShrink: 1 }]}
+          >
+            {filters.regionName || t('find.guidedSearch')}
+          </Text>
+        </Pressable>
         <Input
           leftIcon="search"
           placeholder={t('find.searchRegion')}
@@ -237,7 +241,7 @@ export default function DoctorsTabScreen() {
                 <Button
                   label={t('find.callNow')}
                   onPress={() => openPhone(cfg.data!.supportPhone)}
-                  style={{ minHeight: 44, paddingHorizontal: 14 }}
+                  style={{ minHeight: 48, paddingHorizontal: 14 }}
                 />
               </Card>
             )}
@@ -415,13 +419,15 @@ const createStyles = (colors: ThemeColors) =>
       gap: 8,
     },
     pillAction: {
-      minHeight: 44,
-      paddingHorizontal: 12,
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
+      minHeight: 48,
+      paddingHorizontal: 16,
       borderRadius: RADIUS.full,
       backgroundColor: colors.primaryContainer,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: 8,
     },
     filterBtn: {
       width: 48,

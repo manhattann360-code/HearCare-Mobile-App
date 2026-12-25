@@ -8,9 +8,14 @@ function loadGoogleSignin() {
   return require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
 }
 
+function getWebClientId(): string {
+  const raw = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() ?? '';
+  return raw.replace(/^GOOGLE_WEB_CLIENT_ID=/i, '').replace(/^EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=/i, '').trim();
+}
+
 export function configureGoogleSignIn() {
   if (configured || Platform.OS === 'web') return;
-  const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+  const webClientId = getWebClientId();
   const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
   if (!webClientId) {
     if (__DEV__) {
@@ -19,6 +24,9 @@ export function configureGoogleSignIn() {
       );
     }
     return;
+  }
+  if (__DEV__) {
+    console.log('[HearCare Auth] Configuring GoogleSignin with webClientId:', webClientId);
   }
   try {
     const { GoogleSignin } = loadGoogleSignin();
@@ -46,7 +54,7 @@ export async function signInWithGoogleNative(): Promise<GoogleSignInOutcome> {
     };
   }
 
-  const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+  const webClientId = getWebClientId();
   if (!webClientId) {
     return {
       status: 'error',

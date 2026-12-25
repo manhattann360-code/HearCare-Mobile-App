@@ -271,6 +271,15 @@ export default function HearingPassportScreen() {
                         {[rec.specialistName, rec.clinicName].filter(Boolean).join(' · ')}
                       </Text>
                     )}
+                    {rec.clinicMatched && !!rec.clinicName && (
+                      <View style={{ alignSelf: 'flex-start' }}>
+                        <Pill
+                          label={t('followUp.clinicAutoLinkedBadge', { clinic: rec.clinicName })}
+                          tone="green"
+                          icon="local_hospital"
+                        />
+                      </View>
+                    )}
                     {rec.nextFollowUpDate && (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <AppIcon name="event_available" size={16} color={colors.primary} />
@@ -659,7 +668,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     filterTab: {
       flex: 1,
-      minHeight: 40,
+      minHeight: 48,
       borderRadius: RADIUS.sm,
       alignItems: 'center',
       justifyContent: 'center',

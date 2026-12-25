@@ -28,7 +28,13 @@ const CATEGORIES: { key: HelpRequestCategory; icon: string; labelKey: string }[]
   { key: 'talk_to_clinic', icon: 'support_agent', labelKey: 'followUp.helpTalkClinic' },
 ];
 
-export function NeedHelpButton({ compact = false }: { compact?: boolean }) {
+export function NeedHelpButton({
+  compact = false,
+  floating = false,
+}: {
+  compact?: boolean;
+  floating?: boolean;
+}) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -43,6 +49,7 @@ export function NeedHelpButton({ compact = false }: { compact?: boolean }) {
         style={({ pressed }) => [
           styles.triggerBtn,
           compact && styles.triggerCompact,
+          floating && styles.triggerFloating,
           pressed && { opacity: 0.85 },
         ]}
       >
@@ -104,7 +111,19 @@ export function NeedHelpSheet({
   };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={t('followUp.needHelpTitle')}>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={t('followUp.needHelpTitle')}
+      footer={
+        <Button
+          label={t('followUp.sendHelpRequest')}
+          icon="send"
+          loading={submitting}
+          onPress={() => void handleSubmit()}
+        />
+      }
+    >
       <View style={{ gap: SPACING.md }}>
         <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
           {t('followUp.needHelpSub')}
@@ -117,6 +136,8 @@ export function NeedHelpSheet({
               <Pressable
                 key={item.key}
                 onPress={() => setCategory(item.key)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: active }}
                 style={[styles.catChip, active && styles.catChipActive]}
               >
                 <AppIcon
@@ -127,12 +148,13 @@ export function NeedHelpSheet({
                 <Text
                   style={[
                     TYPOGRAPHY.labelMd,
-                    { color: active ? colors.onPrimary : colors.onSurface, flexShrink: 1 },
+                    { color: active ? colors.onPrimary : colors.onSurface, flex: 1 },
                   ]}
-                  numberOfLines={1}
+                  numberOfLines={2}
                 >
                   {t(item.labelKey)}
                 </Text>
+                {active && <AppIcon name="check" size={18} color={colors.onPrimary} />}
               </Pressable>
             );
           })}
@@ -164,6 +186,8 @@ export function NeedHelpSheet({
                 <Pressable
                   key={opt.key}
                   onPress={() => setPreferredContact(opt.key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: active }}
                   style={[styles.contactChip, active && styles.contactChipActive]}
                 >
                   <Text
@@ -179,13 +203,6 @@ export function NeedHelpSheet({
             })}
           </View>
         </View>
-
-        <Button
-          label={t('followUp.sendHelpRequest')}
-          icon="send"
-          loading={submitting}
-          onPress={() => void handleSubmit()}
-        />
       </View>
     </BottomSheet>
   );
@@ -197,7 +214,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      minHeight: 40,
+      minHeight: 48,
       paddingHorizontal: 12,
       borderRadius: RADIUS.full,
       backgroundColor: colors.errorContainer,
@@ -205,8 +222,13 @@ const createStyles = (colors: ThemeColors) =>
       borderColor: colors.error,
     },
     triggerCompact: {
-      minHeight: 36,
-      paddingHorizontal: 10,
+      minHeight: 48,
+      paddingHorizontal: 12,
+    },
+    triggerFloating: {
+      minHeight: 48,
+      paddingHorizontal: 16,
+      elevation: 3,
     },
     grid: {
       flexDirection: 'row',
@@ -214,13 +236,13 @@ const createStyles = (colors: ThemeColors) =>
       gap: SPACING.sm,
     },
     catChip: {
-      width: '48%',
-      minHeight: 48,
+      width: '48.5%',
+      minHeight: 56,
       flexDirection: 'row',
       alignItems: 'center',
       gap: SPACING.sm,
-      paddingHorizontal: SPACING.sm,
-      paddingVertical: 10,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.sm,
       borderRadius: RADIUS.md,
       borderWidth: 1,
       borderColor: colors.outline,
@@ -236,7 +258,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     contactChip: {
       flex: 1,
-      minHeight: 40,
+      minHeight: 48,
       borderRadius: RADIUS.md,
       borderWidth: 1,
       borderColor: colors.outline,

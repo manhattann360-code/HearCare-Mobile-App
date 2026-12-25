@@ -13,6 +13,7 @@ import {
   RADIUS,
   SPACING,
   TYPOGRAPHY,
+  useReducedMotion,
   useTheme,
   useThemedStyles,
   type ThemeColors,
@@ -46,6 +47,7 @@ export function Button({
 }: ButtonProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const reducedMotion = useReducedMotion();
   const isDisabled = disabled || loading;
 
   const handlePress = () => {
@@ -84,6 +86,7 @@ export function Button({
         variant === 'dangerOutline' && styles.dangerOutline,
         variant === 'ghost' && styles.ghost,
         pressed && !isDisabled && styles.pressed,
+        pressed && !isDisabled && !reducedMotion && styles.pressedScale,
         isDisabled && styles.disabled,
         style,
       ]}
@@ -105,7 +108,7 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     base: {
       minHeight: SPACING.tapMin,
-      borderRadius: RADIUS.default,
+      borderRadius: RADIUS.md,
       paddingHorizontal: SPACING.lg,
       paddingVertical: 12,
       alignItems: 'center',
@@ -138,6 +141,8 @@ const createStyles = (colors: ThemeColors) =>
     },
     pressed: {
       opacity: 0.88,
+    },
+    pressedScale: {
       transform: [{ scale: 0.99 }],
     },
     disabled: {

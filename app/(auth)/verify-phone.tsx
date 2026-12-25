@@ -302,7 +302,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingTop: 4,
     },
     linkBtn: {
-      minHeight: 44,
+      minHeight: 48,
       justifyContent: 'center',
     },
   });

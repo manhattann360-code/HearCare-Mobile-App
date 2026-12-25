@@ -11,6 +11,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { formatCardDateParts, isTomorrowEat } from '@/utils/time';
 import { Button } from '@/components/Button';
 import { Card, Pill } from '@/components/Card';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { NeedHelpButton } from '@/components/NeedHelpSheet';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/StateViews';
 import {
@@ -83,30 +84,14 @@ export default function MyBookingsScreen() {
           />
         ) : (
           <>
-            {/* Segmented Tabs */}
-            <View style={styles.tabs} accessibilityRole="tablist">
-              {(['upcoming', 'past'] as const).map((tab) => {
-                const active = scope === tab;
-                return (
-                  <Pressable
-                    key={tab}
-                    onPress={() => setScope(tab)}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
-                    style={[styles.tab, active && styles.tabActive]}
-                  >
-                    <Text
-                      style={[
-                        TYPOGRAPHY.labelLg,
-                        { color: active ? colors.onPrimary : colors.onSurfaceVariant },
-                      ]}
-                    >
-                      {t(`bookings.${tab}`)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <SegmentedControl
+              value={scope}
+              onChange={setScope}
+              options={[
+                { key: 'upcoming', label: t('bookings.upcoming') },
+                { key: 'past', label: t('bookings.past') },
+              ]}
+            />
 
             {query.isLoading ? (
               <SkeletonList count={2} />
@@ -114,6 +99,7 @@ export default function MyBookingsScreen() {
               <ErrorState onRetry={() => void query.refetch()} />
             ) : items.length === 0 ? (
               <EmptyState
+                centered
                 icon="calendar_month"
                 title={scope === 'upcoming' ? t('bookings.emptyUpcoming') : t('bookings.emptyPast')}
                 body={scope === 'upcoming' ? t('bookings.emptyUpcomingBody') : undefined}
@@ -168,14 +154,14 @@ export default function MyBookingsScreen() {
                             label={t('bookings.details')}
                             variant="secondary"
                             onPress={() => router.push(`/appointment/${a.id}`)}
-                            style={{ minHeight: 46, paddingHorizontal: 16 }}
+                            style={{ minHeight: 48, paddingHorizontal: 16 }}
                           />
                         ) : a.status === 'no_show' ? (
                           <Button
                             label={t('followUp.rescheduleNow')}
                             variant="primary"
                             onPress={() => router.push(`/appointment/${a.id}`)}
-                            style={{ minHeight: 46, paddingHorizontal: 16 }}
+                            style={{ minHeight: 48, paddingHorizontal: 16 }}
                           />
                         ) : (
                           <Button
@@ -186,7 +172,7 @@ export default function MyBookingsScreen() {
                                 ? router.push(`/appointment/${a.id}`)
                                 : router.push(`/audiologist/${a.audiologist.id}`)
                             }
-                            style={{ minHeight: 46, paddingHorizontal: 16 }}
+                            style={{ minHeight: 48, paddingHorizontal: 16 }}
                           />
                         )}
                       </View>
@@ -218,28 +204,10 @@ const createStyles = (colors: ThemeColors) =>
       paddingBottom: 10,
     },
     body: {
+      flexGrow: 1,
       paddingHorizontal: SPACING.page,
       paddingBottom: 32,
       gap: 16,
-    },
-    tabs: {
-      flexDirection: 'row',
-      gap: 8,
-      padding: 4,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      borderRadius: RADIUS.default,
-    },
-    tab: {
-      flex: 1,
-      minHeight: 48,
-      borderRadius: RADIUS.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    tabActive: {
-      backgroundColor: colors.primary,
     },
     dateBlock: {
       width: 64,

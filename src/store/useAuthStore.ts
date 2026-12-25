@@ -9,6 +9,7 @@ import i18n from '@/i18n';
 
 const ACCESS_KEY = 'hc_access_token';
 const REFRESH_KEY = 'hc_refresh_token';
+const USER_CACHE_KEY = 'hc_cached_user';
 const LANG_KEY = 'hc_language';
 const ONBOARDED_KEY = 'hc_onboarded';
 const TIP_DISMISSED_KEY = 'hc_tip_dismissed_day';
@@ -39,6 +40,29 @@ async function getSecure(k: string): Promise<string | null> {
     return await SecureStore.getItemAsync(k);
   } catch (e) {
     console.warn('SecureStore get error:', e);
+    return null;
+  }
+}
+
+async function saveCachedUser(user: User | null) {
+  try {
+    if (user === null) {
+      await AsyncStorage.removeItem(USER_CACHE_KEY);
+    } else {
+      await AsyncStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+async function loadCachedUser(): Promise<User | null> {
+  try {
+    const raw = await AsyncStorage.getItem(USER_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as User;
+    return parsed && typeof parsed.id === 'string' ? parsed : null;
+  } catch {
     return null;
   }
 }
@@ -81,30 +105,49 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   hydrate: async () => {
     try {
-      const [access, refresh, langRaw, onb, tipDay] = await Promise.all([
+      const [access, refresh, cachedUser, langRaw, onb, tipDay] = await Promise.all([
         getSecure(ACCESS_KEY),
         getSecure(REFRESH_KEY),
+        loadCachedUser(),
         AsyncStorage.getItem(LANG_KEY).catch(() => null),
         AsyncStorage.getItem(ONBOARDED_KEY).catch(() => null),
         AsyncStorage.getItem(TIP_DISMISSED_KEY).catch(() => null),
       ]);
       const language: Lang = langRaw === 'sw' ? 'sw' : 'en';
       await i18n.changeLanguage(language).catch(() => {});
+
+      const hasSession = Boolean(access || refresh);
+
+      // Restore cached user immediately so reopening the app transitions to Home in <200ms
+      // instead of blocking on a cold-starting Render backend or offline connection.
       set({
         accessToken: access,
         refreshToken: refresh,
+        user: hasSession ? cachedUser : null,
         language,
         onboarded: onb === '1',
         tipDismissedDay: tipDay,
+        hydrated: Boolean(!hasSession || cachedUser),
       });
 
-      if (access || refresh) {
-        try {
-          // If the 15-min access token expired, api.get('/me') transparently uses the 30-day refresh token.
-          const user = await api.get<User>('/me');
-          set({ user });
-        } catch {
-          // If the 30-day refresh token expired, onAuthFailed clears tokens and user remains null.
+      if (hasSession) {
+        // Refresh /me silently in the background. If the 30-day refresh token expired (401),
+        // client.ts calls onAuthFailed which clears tokens & redirects to /(auth)/login.
+        // If offline/slow, cachedUser stays signed in seamlessly.
+        const syncProfile = api
+          .get<User>('/me')
+          .then(async (freshUser) => {
+            await saveCachedUser(freshUser);
+            set({ user: freshUser });
+          })
+          .catch(() => {
+            /* keep cached user on transient/offline errors; 401 handled by onAuthFailed */
+          });
+
+        // One-time upgrade path: if tokens exist from an older build without hc_cached_user yet,
+        // wait briefly for /me before releasing splash so AuthNavigationGuard sees user.
+        if (!cachedUser) {
+          await syncProfile;
         }
       }
     } catch (e) {
@@ -121,6 +164,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (get().accessToken) {
       try {
         const user = await api.patch<User>('/me', { language });
+        await saveCachedUser(user);
         set({ user });
       } catch {
         /* local preference still saved */
@@ -139,7 +183,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setSession: async (accessToken, refreshToken, user, opts) => {
-    await Promise.all([setSecure(ACCESS_KEY, accessToken), setSecure(REFRESH_KEY, refreshToken)]);
+    await Promise.all([
+      setSecure(ACCESS_KEY, accessToken),
+      setSecure(REFRESH_KEY, refreshToken),
+      saveCachedUser(user),
+    ]);
     set({
       accessToken,
       refreshToken,
@@ -153,10 +201,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   refreshUser: async () => {
     if (!get().accessToken) return;
     const user = await api.get<User>('/me');
+    await saveCachedUser(user);
     set({ user });
   },
 
-  setUser: (user) => set({ user }),
+  setUser: (user) => {
+    void saveCachedUser(user);
+    set({ user });
+  },
 
   logout: async () => {
     const rt = get().refreshToken;
@@ -166,6 +218,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await Promise.all([
       setSecure(ACCESS_KEY, null),
       setSecure(REFRESH_KEY, null),
+      saveCachedUser(null),
       signOutGoogleNative(),
     ]);
     set({ accessToken: null, refreshToken: null, user: null, needsRoleSelection: false });
@@ -185,6 +238,7 @@ registerApiAuthHooks({
     await Promise.all([
       setSecure(ACCESS_KEY, null),
       setSecure(REFRESH_KEY, null),
+      saveCachedUser(null),
       signOutGoogleNative(),
     ]);
     useAuthStore.setState({

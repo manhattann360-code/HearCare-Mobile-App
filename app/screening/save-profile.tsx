@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,7 @@ import type { ProfileRelation } from '@/screening/types';
 import { saveLocalScreening } from '@/utils/localScreenings';
 import { TopBar } from '@/components/TopBar';
 import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
+import { Input } from '@/components/Input';
 import { AppIcon } from '@/components/AppIcon';
 import {
   RADIUS,
@@ -113,78 +113,89 @@ export default function SaveProfileScreen() {
         }
       />
 
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
-          {t('screening.chooseProfileIcon')}
-        </Text>
-
-        <View style={styles.iconRow}>
-          {relations.map((item) => {
-            const active = relation === item.id;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => setRelation(item.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: active }}
-                style={styles.iconChoiceWrap}
-              >
-                <View
-                  style={[
-                    styles.iconCircle,
-                    {
-                      borderColor: active ? colors.primary : colors.outline,
-                      backgroundColor: active ? colors.primaryContainer : colors.surface,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name={item.icon}
-                    size={24}
-                    color={active ? colors.primary : colors.onSurfaceVariant}
-                  />
-                </View>
-                <Text
-                  style={[
-                    TYPOGRAPHY.labelSm,
-                    { color: active ? colors.primary : colors.onSurfaceVariant },
-                  ]}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Card style={styles.inputCard}>
-          <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
-            {t('screening.profileNameLabel')}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={styles.container}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>
+            {t('screening.chooseProfileIcon')}
           </Text>
-          <TextInput
+
+          <View style={styles.iconRow}>
+            {relations.map((item) => {
+              const active = relation === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() => setRelation(item.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: active }}
+                  style={styles.iconChoiceWrap}
+                >
+                  <View
+                    style={[
+                      styles.iconCircle,
+                      {
+                        borderColor: active ? colors.primary : colors.outline,
+                        backgroundColor: active ? colors.primary : colors.surface,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name={item.icon}
+                      size={24}
+                      color={active ? colors.onPrimary : colors.onSurfaceVariant}
+                    />
+                    {active && (
+                      <View
+                        style={[
+                          styles.iconCheckBadge,
+                          { backgroundColor: colors.surface, borderColor: colors.primary },
+                        ]}
+                      >
+                        <AppIcon name="check" size={12} color={colors.primary} />
+                      </View>
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      TYPOGRAPHY.labelSm,
+                      {
+                        color: active ? colors.primary : colors.onSurfaceVariant,
+                        fontWeight: active ? '700' : '600',
+                      },
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Input
+            label={t('screening.profileNameLabel')}
             value={name}
             onChangeText={setName}
             placeholder={t('screening.profileNamePlaceholder')}
-            placeholderTextColor={colors.onSurfaceVariant}
-            style={[styles.textInput, { color: colors.onSurface, borderColor: colors.outlineVariant }]}
           />
-        </Card>
 
-        <Card style={styles.inputCard}>
-          <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
-            {t('screening.profileAgeLabel')}
-          </Text>
-          <TextInput
+          <Input
+            label={t('screening.profileAgeLabel')}
             value={ageText}
             onChangeText={(val) => setAgeText(val.replace(/[^0-9]/g, '').slice(0, 3))}
             keyboardType="number-pad"
             placeholder={t('screening.profileAgePlaceholder')}
-            placeholderTextColor={colors.onSurfaceVariant}
-            style={[styles.textInput, styles.tabularNums, { color: colors.onSurface, borderColor: colors.outlineVariant }]}
+            style={styles.tabularNums}
           />
-        </Card>
+        </ScrollView>
 
-        <View style={{ marginTop: SPACING.sm }}>
+        <View style={styles.footer}>
           <Button
             label={saving ? t('screening.evaluating') : t('screening.saveAndViewResults')}
             onPress={() => void handleSave()}
@@ -192,7 +203,7 @@ export default function SaveProfileScreen() {
             icon="check_circle"
           />
         </View>
-      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -202,12 +213,20 @@ const createStyles = (colors: ThemeColors) =>
     container: {
       padding: SPACING.lg,
       gap: SPACING.lg,
-      paddingBottom: SPACING.xxl,
+      paddingBottom: SPACING.lg,
+    },
+    footer: {
+      paddingHorizontal: SPACING.lg,
+      paddingTop: SPACING.md,
+      paddingBottom: SPACING.sm,
+      backgroundColor: colors.background,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
     },
     checkBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       backgroundColor: colors.primaryContainer,
       alignItems: 'center',
       justifyContent: 'center',
@@ -218,6 +237,8 @@ const createStyles = (colors: ThemeColors) =>
       gap: SPACING.md,
     },
     iconChoiceWrap: {
+      minWidth: 64,
+      minHeight: 64,
       alignItems: 'center',
       gap: 6,
     },
@@ -229,14 +250,16 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    inputCard: {
-      gap: 8,
-    },
-    textInput: {
-      ...TYPOGRAPHY.bodyLg,
-      minHeight: 48,
-      borderBottomWidth: 1,
-      paddingVertical: 8,
+    iconCheckBadge: {
+      position: 'absolute',
+      top: -4,
+      right: -4,
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 1.5,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     tabularNums: {
       fontVariant: ['tabular-nums'],

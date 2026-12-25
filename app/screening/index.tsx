@@ -224,17 +224,17 @@ export default function ScreeningLandingScreen() {
             </Text>
           </Pressable>
         </Card>
-
-        {/* Primary CTA */}
-        <View style={{ marginTop: SPACING.xs }}>
-          <Button
-            label={hasRedFlags ? t('screening.urgentGuidanceBtn') : t('screening.startBtn')}
-            onPress={() => void handleStart()}
-            loading={submittingUrgent}
-            icon={hasRedFlags ? 'medical_services' : 'headphones'}
-          />
-        </View>
       </ScrollView>
+
+      {/* Primary CTA pinned so it is always reachable */}
+      <View style={styles.footer}>
+        <Button
+          label={hasRedFlags ? t('screening.urgentGuidanceBtn') : t('screening.startBtn')}
+          onPress={() => void handleStart()}
+          loading={submittingUrgent}
+          icon={hasRedFlags ? 'medical_services' : 'headphones'}
+        />
+      </View>
     </SafeAreaView>
   );
 }
@@ -244,7 +244,15 @@ const createStyles = (colors: ThemeColors) =>
     container: {
       padding: SPACING.lg,
       gap: SPACING.md,
-      paddingBottom: SPACING.xxl,
+      paddingBottom: SPACING.lg,
+    },
+    footer: {
+      paddingHorizontal: SPACING.lg,
+      paddingTop: SPACING.md,
+      paddingBottom: SPACING.sm,
+      backgroundColor: colors.background,
+      borderTopWidth: 1,
+      borderTopColor: colors.outlineVariant,
     },
     heroBox: {
       alignItems: 'center',
@@ -288,7 +296,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: RADIUS.md,
       borderWidth: 1.5,
       borderColor: colors.outline,
-      minHeight: 52,
+      minHeight: 56,
     },
     flagBoxSelected: {
       borderColor: colors.error,

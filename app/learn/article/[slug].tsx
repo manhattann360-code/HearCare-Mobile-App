@@ -213,7 +213,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
     },
     sizeBtn: {
-      minHeight: 40,
+      minHeight: 48,
       paddingHorizontal: 14,
       borderRadius: RADIUS.md,
       borderWidth: 1,

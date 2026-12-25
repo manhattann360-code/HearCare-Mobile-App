@@ -79,14 +79,12 @@ export function AudiologistCard({
   const styles = useThemedStyles(createStyles);
 
   return (
-    <Card style={{ gap: 14 }}>
+    <Card style={{ gap: 12 }}>
       <Pressable onPress={onOpenProfile} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-        <Avatar uri={item.photoUrl} initials={item.initials} size={60} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, flex: 1 }]}>{item.name}</Text>
-            <Pill label={t('common.verified')} tone="blue" icon="verified" />
-          </View>
+        <Avatar uri={item.photoUrl} initials={item.initials} size={56} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface }]}>{item.name}</Text>
+          <Pill label={t('common.verified')} tone="blue" icon="verified" />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <AppIcon name="local_hospital" size={18} color={colors.primary} />
             <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, flex: 1 }]}>
@@ -105,7 +103,8 @@ export function AudiologistCard({
             label={item.acceptsInsurance
               .map((ins) => (ins === 'Cash' ? t('find.insuranceCash') : ins))
               .join(' · ')}
-            tone="neutral"
+            tone="blue"
+            icon="payments"
           />
         )}
       </View>
@@ -148,13 +147,12 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      paddingTop: 4,
     },
     callBtn: {
       width: SPACING.tapMin,
       height: SPACING.tapMin,
-      borderRadius: RADIUS.default,
-      borderWidth: 2,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
       borderColor: colors.outline,
       backgroundColor: colors.surface,
       alignItems: 'center',

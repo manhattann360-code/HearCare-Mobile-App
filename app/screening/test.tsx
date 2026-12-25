@@ -34,6 +34,7 @@ import {
   RADIUS,
   SPACING,
   TYPOGRAPHY,
+  useReducedMotion,
   useTheme,
   useThemedStyles,
   type ThemeColors,
@@ -44,6 +45,7 @@ export default function HearingTestScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const reducedMotion = useReducedMotion();
 
   const headphoneProfile = useScreeningSessionStore((s) => s.headphoneProfile);
   const setAmbientNoise = useScreeningSessionStore((s) => s.setAmbientNoise);
@@ -515,7 +517,7 @@ export default function HearingTestScreen() {
                       noiseZone === 'noisy'
                         ? colors.onErrorContainer
                         : colors.onWarningContainer,
-                    fontSize: 13,
+                    fontSize: 14,
                   },
                 ]}
               >
@@ -574,7 +576,11 @@ export default function HearingTestScreen() {
                 styles.hearBtn,
                 { backgroundColor: colors.primary },
                 isTransitioningStep && { opacity: 0.65 },
-                pressed && !isTransitioningStep && { backgroundColor: colors.primaryPressed, transform: [{ scale: 0.99 }] },
+                pressed &&
+                  !isTransitioningStep && {
+                    backgroundColor: colors.primaryPressed,
+                    ...(reducedMotion ? {} : { transform: [{ scale: 0.99 }] }),
+                  },
               ]}
             >
               <Text style={[TYPOGRAPHY.labelLg, { color: colors.onPrimary, textAlign: 'center' }]}>
@@ -666,9 +672,9 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
     },
     topIconBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.outline,
@@ -730,7 +736,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      minHeight: 44,
+      minHeight: 48,
       paddingHorizontal: 12,
     },
     nudgePill: {
@@ -744,7 +750,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     hearBtn: {
       minHeight: 62,
-      borderRadius: RADIUS.default,
+      borderRadius: RADIUS.md,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: SPACING.lg,

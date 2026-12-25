@@ -162,7 +162,7 @@ export function AiExplanationCard({
         </View>
       )}
 
-      {explanation.questionsForDoctor.length > 0 && (
+      {variant !== 'report' && explanation.questionsForDoctor.length > 0 && (
         <View style={styles.section}>
           <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
             {t('ai.questionsForDoctor')}

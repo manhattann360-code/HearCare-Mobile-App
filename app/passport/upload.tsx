@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   Platform,
@@ -60,7 +61,10 @@ export default function UploadClinicalReportScreen() {
   const lang = useAuthStore((s) => s.language);
 
   const [pickedFile, setPickedFile] = useState<PickedFile | null>(null);
-  const [detectedDates, setDetectedDates] = useState<string[]>([]);
+  const [remindersEnabled, setRemindersEnabled] = useState(true);
+  const [manualMode, setManualMode] = useState(false);
+
+  // Optional manual fields (only shown if user expands "Enter details manually")
   const [category, setCategory] = useState<ClinicalRecordCategory>('audiogram');
   const [title, setTitle] = useState('');
   const [clinicName, setClinicName] = useState('');
@@ -70,7 +74,7 @@ export default function UploadClinicalReportScreen() {
   const [nextFollowUpReason, setNextFollowUpReason] = useState('');
   const [findingsNotes, setFindingsNotes] = useState('');
   const [managementPlan, setManagementPlan] = useState('');
-  const [remindersEnabled, setRemindersEnabled] = useState(true);
+
   const [submitting, setSubmitting] = useState(false);
 
   const appendFileToForm = (fd: FormData, file: PickedFile) => {
@@ -82,26 +86,6 @@ export default function UploadClinicalReportScreen() {
         name: file.name,
         type: file.mimeType,
       } as any);
-    }
-  };
-
-  const tryExtractPdfHints = async (file: PickedFile) => {
-    if (file.mimeType !== 'application/pdf' || !accessToken) return;
-    try {
-      const fd = new FormData();
-      appendFileToForm(fd, file);
-      const hints = await api.postForm<{
-        suggestedVisitDate: string | null;
-        suggestedFollowUpDate: string | null;
-        detectedDates: string[];
-      }>('/me/clinical-records/extract-hints', fd);
-      if (hints.detectedDates?.length) {
-        setDetectedDates(hints.detectedDates);
-        if (hints.suggestedVisitDate) setVisitDate(hints.suggestedVisitDate);
-        if (hints.suggestedFollowUpDate) setNextFollowUpDate(hints.suggestedFollowUpDate);
-      }
-    } catch {
-      /* non-fatal hint extraction */
     }
   };
 
@@ -118,7 +102,6 @@ export default function UploadClinicalReportScreen() {
       : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
     if (res.canceled || !res.assets?.[0]) return;
     const asset = res.assets[0];
-    setDetectedDates([]);
     setPickedFile({
       uri: asset.uri,
       name: asset.fileName || `report_${Date.now()}.jpg`,
@@ -133,43 +116,43 @@ export default function UploadClinicalReportScreen() {
     });
     if (res.canceled || !res.assets?.[0]) return;
     const asset = res.assets[0];
-    const nextFile: PickedFile = {
+    setPickedFile({
       uri: asset.uri,
       name: asset.name || `report_${Date.now()}.pdf`,
       mimeType: asset.mimeType || 'application/pdf',
       file: (asset as any).file,
-    };
-    setPickedFile(nextFile);
-    if (!title.trim() && asset.name) {
-      setTitle(asset.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 100));
-    }
-    void tryExtractPdfHints(nextFile);
+    });
   };
 
-  const handleSave = async () => {
+  const handleUpload = async () => {
     if (!accessToken) {
-      router.push({ pathname: '/(auth)/phone', params: { redirectTo: '/passport/upload' } });
+      router.replace('/(auth)/login');
       return;
     }
-    if (!title.trim()) {
-      Alert.alert(t('common.errorTitle'), t('followUp.reportTitleLabel'));
+    if (!pickedFile && !title.trim()) {
+      Alert.alert(t('common.errorTitle'), t('followUp.uploadPickRequired'));
       return;
     }
+
     setSubmitting(true);
     try {
       const fd = new FormData();
-      fd.append('category', category);
-      fd.append('title', title.trim());
-      fd.append('visitDate', visitDate.trim());
-      if (clinicName.trim()) fd.append('clinicName', clinicName.trim());
-      if (specialistName.trim()) fd.append('specialistName', specialistName.trim());
-      if (nextFollowUpDate.trim()) fd.append('nextFollowUpDate', nextFollowUpDate.trim());
-      if (nextFollowUpReason.trim()) fd.append('nextFollowUpReason', nextFollowUpReason.trim());
-      if (findingsNotes.trim()) fd.append('findingsNotes', findingsNotes.trim());
-      if (managementPlan.trim()) fd.append('managementPlan', managementPlan.trim());
       fd.append('remindersEnabled', String(remindersEnabled));
+      fd.append('autoExtract', String(Boolean(pickedFile)));
+
       if (pickedFile) {
         appendFileToForm(fd, pickedFile);
+      }
+      if (manualMode) {
+        fd.append('category', category);
+        if (title.trim()) fd.append('title', title.trim());
+        if (visitDate.trim()) fd.append('visitDate', visitDate.trim());
+        if (clinicName.trim()) fd.append('clinicName', clinicName.trim());
+        if (specialistName.trim()) fd.append('specialistName', specialistName.trim());
+        if (nextFollowUpDate.trim()) fd.append('nextFollowUpDate', nextFollowUpDate.trim());
+        if (nextFollowUpReason.trim()) fd.append('nextFollowUpReason', nextFollowUpReason.trim());
+        if (findingsNotes.trim()) fd.append('findingsNotes', findingsNotes.trim());
+        if (managementPlan.trim()) fd.append('managementPlan', managementPlan.trim());
       }
 
       const saved = await api.postForm<ClinicalRecord>('/me/clinical-records', fd);
@@ -189,35 +172,51 @@ export default function UploadClinicalReportScreen() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar title={t('followUp.uploadTitle')} />
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant }]}>
-          {t('followUp.uploadSubtitle')}
+          {t('followUp.uploadSmartHint')}
         </Text>
 
-        {/* File Picker Actions */}
-        <Card style={{ gap: SPACING.sm }}>
+        {/* File Picker Card */}
+        <Card style={{ gap: SPACING.md }}>
           <View style={styles.pickerRow}>
-            <Pressable onPress={() => void pickImage(true)} style={styles.pickBtn}>
-              <AppIcon name="photo_camera" size={20} color={colors.primary} />
+            <Pressable
+              onPress={() => void pickImage(true)}
+              disabled={submitting}
+              style={styles.pickBtn}
+            >
+              <AppIcon name="photo_camera" size={22} color={colors.primary} />
               <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurface }]}>
                 {t('followUp.pickPhoto')}
               </Text>
             </Pressable>
-            <Pressable onPress={() => void pickImage(false)} style={styles.pickBtn}>
-              <AppIcon name="photo_library" size={20} color={colors.primary} />
+            <Pressable
+              onPress={() => void pickImage(false)}
+              disabled={submitting}
+              style={styles.pickBtn}
+            >
+              <AppIcon name="photo_library" size={22} color={colors.primary} />
               <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurface }]}>
                 {t('followUp.pickGallery')}
               </Text>
             </Pressable>
-            <Pressable onPress={() => void pickPdf()} style={styles.pickBtn}>
-              <AppIcon name="description" size={20} color={colors.primary} />
+            <Pressable
+              onPress={() => void pickPdf()}
+              disabled={submitting}
+              style={styles.pickBtn}
+            >
+              <AppIcon name="description" size={22} color={colors.primary} />
               <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurface }]}>
                 {t('followUp.pickPdf')}
               </Text>
             </Pressable>
           </View>
 
-          {pickedFile && (
+          {pickedFile ? (
             <View style={styles.filePreview}>
               {pickedFile.mimeType.startsWith('image/') ? (
                 <Image source={{ uri: pickedFile.uri }} style={styles.thumb} />
@@ -231,138 +230,160 @@ export default function UploadClinicalReportScreen() {
                   {pickedFile.name}
                 </Text>
                 <Text style={[TYPOGRAPHY.labelSm, { color: colors.onSurfaceVariant }]}>
-                  {pickedFile.mimeType}
+                  {t('followUp.uploadAutoDetectBadge')}
                 </Text>
               </View>
-              <Pressable onPress={() => setPickedFile(null)} style={{ padding: 6 }}>
+              <Pressable
+                onPress={() => setPickedFile(null)}
+                disabled={submitting}
+                style={{ padding: 6 }}
+              >
                 <AppIcon name="close" size={20} color={colors.onSurfaceVariant} />
               </Pressable>
             </View>
-          )}
-
-          {detectedDates.length > 0 && (
-            <View style={styles.hintBox}>
-              <Text style={[TYPOGRAPHY.labelSm, { color: colors.onPrimaryContainer }]}>
-                {t('followUp.detectedDatesHint')}
+          ) : (
+            <View style={styles.aiNoteBox}>
+              <AppIcon name="auto_awesome" size={18} color={colors.primary} />
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onPrimaryContainer, flex: 1, fontSize: 13 }]}>
+                {t('followUp.uploadAutoDetectNote')}
               </Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {detectedDates.map((d) => (
-                  <Pressable
-                    key={d}
-                    onPress={() => setNextFollowUpDate(d)}
-                    style={styles.dateChip}
-                  >
-                    <Text style={[TYPOGRAPHY.labelSm, { color: colors.primary }]}>{d}</Text>
-                  </Pressable>
-                ))}
-              </View>
             </View>
           )}
         </Card>
 
-        {/* Category */}
-        <View style={{ gap: SPACING.xs }}>
-          <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
-            {t('followUp.categoryLabel')}
-          </Text>
-          <View style={styles.chipWrap}>
-            {CATEGORIES.map((c) => {
-              const active = category === c.key;
-              return (
-                <Pressable
-                  key={c.key}
-                  onPress={() => setCategory(c.key)}
-                  style={[styles.catChip, active && styles.catChipActive]}
-                >
-                  <Text
-                    style={[
-                      TYPOGRAPHY.labelSm,
-                      { color: active ? colors.onPrimary : colors.onSurface },
-                    ]}
-                  >
-                    {t(c.labelKey)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <Input
-          label={t('followUp.reportTitleLabel')}
-          placeholder={t('followUp.reportTitlePlaceholder')}
-          value={title}
-          onChangeText={setTitle}
-        />
-
-        <Input
-          label={t('followUp.visitDateLabel')}
-          placeholder="YYYY-MM-DD"
-          value={visitDate}
-          onChangeText={setVisitDate}
-        />
-
-        <Input
-          label={t('followUp.nextFollowUpLabel')}
-          placeholder="YYYY-MM-DD"
-          value={nextFollowUpDate}
-          onChangeText={setNextFollowUpDate}
-        />
-
-        <Input
-          label={t('followUp.nextCareReasonLabel')}
-          placeholder={t('followUp.nextCareReasonPlaceholder')}
-          value={nextFollowUpReason}
-          onChangeText={setNextFollowUpReason}
-        />
-
-        <Input
-          label={t('followUp.clinicNameLabel')}
-          value={clinicName}
-          onChangeText={setClinicName}
-        />
-
-        <Input
-          label={t('followUp.specialistNameLabel')}
-          value={specialistName}
-          onChangeText={setSpecialistName}
-        />
-
-        <Input
-          label={t('followUp.findingsLabel')}
-          value={findingsNotes}
-          onChangeText={setFindingsNotes}
-          multiline
-          numberOfLines={3}
-        />
-
-        <Input
-          label={t('followUp.managementLabel')}
-          value={managementPlan}
-          onChangeText={setManagementPlan}
-          multiline
-          numberOfLines={3}
-        />
-
+        {/* Reminders Toggle */}
         <Card style={styles.switchRow}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
-              {t('followUp.enableReminders')}
-            </Text>
-          </View>
+          <AppIcon name="notifications_active" size={22} color={colors.primary} />
+          <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurface, flex: 1 }]}>
+            {t('followUp.enableReminders')}
+          </Text>
           <Switch
             value={remindersEnabled}
             onValueChange={setRemindersEnabled}
+            disabled={submitting}
             trackColor={{ false: colors.outline, true: colors.primary }}
+            thumbColor={colors.onPrimary}
           />
         </Card>
 
-        <Button
-          label={t('followUp.saveReportBtn')}
-          icon="check"
-          loading={submitting}
-          onPress={() => void handleSave()}
-        />
+        {/* Primary Action */}
+        {submitting ? (
+          <Card soft style={styles.analyzingCard}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={[TYPOGRAPHY.labelMd, { color: colors.onPrimaryContainer, flex: 1 }]}>
+              {pickedFile ? t('followUp.analyzingReport') : t('common.continue')}
+            </Text>
+          </Card>
+        ) : (
+          <Button
+            label={pickedFile ? t('followUp.uploadAndAnalyzeBtn') : t('followUp.saveReportBtn')}
+            icon={pickedFile ? 'auto_awesome' : 'upload_file'}
+            disabled={!pickedFile && !manualMode}
+            onPress={() => void handleUpload()}
+          />
+        )}
+
+        {/* Optional collapsible manual entry */}
+        <Pressable
+          onPress={() => setManualMode((v) => !v)}
+          disabled={submitting}
+          accessibilityRole="button"
+          style={styles.manualToggle}
+        >
+          <Text style={[TYPOGRAPHY.labelMd, { color: colors.primary }]}>
+            {manualMode ? t('followUp.hideManualToggle') : t('followUp.enterManuallyToggle')}
+          </Text>
+          <AppIcon
+            name={manualMode ? 'expand_less' : 'expand_more'}
+            size={20}
+            color={colors.primary}
+          />
+        </Pressable>
+
+        {manualMode && (
+          <Card style={{ gap: SPACING.md }}>
+            <View style={{ gap: 8 }}>
+              <Text style={[TYPOGRAPHY.labelMd, { color: colors.onSurface }]}>
+                {t('followUp.reportCategoryLabel')}
+              </Text>
+              <View style={styles.catRow}>
+                {CATEGORIES.map((c) => {
+                  const active = category === c.key;
+                  return (
+                    <Pressable
+                      key={c.key}
+                      onPress={() => setCategory(c.key)}
+                      style={[
+                        styles.catChip,
+                        active && { backgroundColor: colors.primary, borderColor: colors.primary },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          TYPOGRAPHY.labelSm,
+                          { color: active ? colors.onPrimary : colors.onSurface },
+                        ]}
+                      >
+                        {t(c.labelKey)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <Input
+              label={t('followUp.reportTitleLabel')}
+              placeholder="e.g. PTA & Tympanometry"
+              value={title}
+              onChangeText={setTitle}
+            />
+            <Input
+              label={t('followUp.clinicNameLabel')}
+              placeholder="e.g. Muhimbili National Hospital"
+              value={clinicName}
+              onChangeText={setClinicName}
+            />
+            <Input
+              label={t('followUp.specialistNameLabel')}
+              placeholder="e.g. Dr. Asha Mushi"
+              value={specialistName}
+              onChangeText={setSpecialistName}
+            />
+            <Input
+              label={t('followUp.visitDateLabel')}
+              placeholder="YYYY-MM-DD"
+              value={visitDate}
+              onChangeText={setVisitDate}
+            />
+            <Input
+              label={t('followUp.nextFollowUpLabel')}
+              placeholder="YYYY-MM-DD"
+              value={nextFollowUpDate}
+              onChangeText={setNextFollowUpDate}
+            />
+            <Input
+              label={t('followUp.nextCareReasonLabel')}
+              placeholder={t('followUp.nextCareReasonPlaceholder')}
+              value={nextFollowUpReason}
+              onChangeText={setNextFollowUpReason}
+            />
+            <Input
+              label={t('followUp.findingsLabel')}
+              value={findingsNotes}
+              onChangeText={setFindingsNotes}
+              multiline
+              numberOfLines={3}
+            />
+            <Input
+              label={t('followUp.managementLabel')}
+              value={managementPlan}
+              onChangeText={setManagementPlan}
+              multiline
+              numberOfLines={3}
+            />
+          </Card>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -377,77 +398,80 @@ const createStyles = (colors: ThemeColors) =>
     },
     pickerRow: {
       flexDirection: 'row',
-      gap: SPACING.xs,
+      gap: 8,
     },
     pickBtn: {
       flex: 1,
-      minHeight: 56,
-      borderRadius: RADIUS.md,
+      minHeight: 72,
+      borderRadius: RADIUS.default,
       borderWidth: 1,
       borderColor: colors.outline,
       backgroundColor: colors.surfaceVariant,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 4,
-      paddingVertical: 8,
+      gap: 6,
+      paddingHorizontal: 6,
     },
     filePreview: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: SPACING.sm,
-      padding: SPACING.sm,
+      gap: 10,
+      padding: 10,
       borderRadius: RADIUS.md,
-      backgroundColor: colors.surfaceVariant,
+      backgroundColor: colors.primaryContainer,
     },
     thumb: {
       width: 48,
       height: 48,
       borderRadius: RADIUS.sm,
+      backgroundColor: colors.surface,
     },
     pdfThumb: {
       width: 48,
       height: 48,
       borderRadius: RADIUS.sm,
-      backgroundColor: colors.primaryContainer,
+      backgroundColor: colors.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    hintBox: {
-      gap: SPACING.xs,
-      padding: SPACING.sm,
+    aiNoteBox: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+      padding: 12,
       borderRadius: RADIUS.md,
       backgroundColor: colors.primaryContainer,
-    },
-    dateChip: {
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: RADIUS.full,
-      backgroundColor: colors.surface,
-    },
-    chipWrap: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: SPACING.xs,
-    },
-    catChip: {
-      minHeight: 40,
-      paddingHorizontal: 12,
-      borderRadius: RADIUS.full,
-      borderWidth: 1,
-      borderColor: colors.outline,
-      backgroundColor: colors.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    catChipActive: {
-      backgroundColor: colors.primary,
-      borderColor: colors.primary,
     },
     switchRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: SPACING.md,
+      gap: 12,
+    },
+    analyzingCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      minHeight: 56,
+    },
+    manualToggle: {
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    catRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    catChip: {
+      minHeight: 48,
+      paddingHorizontal: 12,
+      borderRadius: RADIUS.full,
+      borderWidth: 1,
+      borderColor: colors.outline,
+      backgroundColor: colors.surfaceVariant,
+      justifyContent: 'center',
     },
   });
-

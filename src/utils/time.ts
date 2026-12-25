@@ -31,6 +31,30 @@ export function addEatDays(dateStr: string, n: number): string {
   return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
 }
 
+export function addMonthsIso(iso: string, months: number): string {
+  const base = new Date(iso);
+  if (Number.isNaN(base.getTime())) {
+    const fallback = new Date();
+    fallback.setUTCMonth(fallback.getUTCMonth() + months);
+    return fallback.toISOString();
+  }
+  const year = base.getUTCFullYear();
+  const month = base.getUTCMonth() + months;
+  const day = base.getUTCDate();
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, lastDay);
+  return new Date(
+    Date.UTC(
+      year,
+      month,
+      clampedDay,
+      base.getUTCHours(),
+      base.getUTCMinutes(),
+      base.getUTCSeconds(),
+    ),
+  ).toISOString();
+}
+
 export function formatEatTime(d: Date | string): string {
   const e = toEat(d);
   const h = e.getUTCHours();

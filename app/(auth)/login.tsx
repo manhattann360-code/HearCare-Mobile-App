@@ -223,7 +223,7 @@ export default function LoginScreen() {
               <Text style={[TYPOGRAPHY.titleMd, { color: colors.onSurface, fontSize: 16 }]}>
                 {t('auth.registerAsClinicTitle')}
               </Text>
-              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 13 }]}>
+              <Text style={[TYPOGRAPHY.bodyMd, { color: colors.onSurfaceVariant, fontSize: 14 }]}>
                 {t('auth.registerAsClinicSub')}
               </Text>
             </View>
@@ -274,7 +274,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     langBtn: {
       minWidth: 44,
-      minHeight: 36,
+      minHeight: 48,
       borderRadius: RADIUS.full,
       alignItems: 'center',
       justifyContent: 'center',
@@ -311,7 +311,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     googlePrimaryBtn: {
       minHeight: 56,
-      borderRadius: RADIUS.default,
+      borderRadius: RADIUS.md,
       backgroundColor: colors.primary,
       flexDirection: 'row',
       alignItems: 'center',

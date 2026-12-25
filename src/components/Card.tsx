@@ -149,7 +149,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      minHeight: 40,
+      minHeight: 48,
       paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: RADIUS.full,

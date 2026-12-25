@@ -341,7 +341,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     altChip: {
-      minHeight: 44,
+      minHeight: 48,
       paddingHorizontal: 14,
       borderRadius: RADIUS.full,
       backgroundColor: colors.primaryContainer,
